@@ -1,0 +1,52 @@
+# Bouwt de site en zet ze op GitHub Pages bij elke push naar main.
+# Eenmalig instellen op GitHub: Settings → Pages → Source: "GitHub Actions".
+name: Online zetten (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bouwen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pagina-adres bepalen
+        id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Site bouwen
+        run: npm run build
+        env:
+          # Bij gebruiker.github.io/repository staat de site in een submap; bij een eigen domein is dit leeg.
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_FORM_ENDPOINT: ${{ vars.NEXT_PUBLIC_FORM_ENDPOINT }}
+      - name: Leeg .nojekyll-bestand (anders negeert GitHub de map _next)
+        run: touch out/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  online:
+    needs: bouwen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

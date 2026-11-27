@@ -1,26 +1,218 @@
 @import "tailwindcss";
 
+/*
+ * CARTIST — HUISSTIJL
+ * Bron: Cartist-Huisstijl/Cartist-02-Kleurcombinaties.pdf en Cartist-01-Typografie.pdf
+ */
+@theme {
+  /* Merkkleuren */
+  --color-kobalt: #324f9b;
+  --color-vermiljoen: #e73d23;
+  --color-cyaan: #119bd9;
+  --color-grafiet: #1d1d1d;
+  --color-papier: #f4f3ef; /* papierwit vlak */
+  --color-infovlak: #dcebff;
+
+  /* Witte achtergrond */
+  --color-tekst-2: #545b65; /* secundaire tekst */
+  --color-lijn: #d7d8d5; /* scheidingslijn */
+  --color-veldrand: #707784;
+  --color-link: #324f9b;
+  --color-fout: #a1291e;
+
+  /* Zwarte achtergrond */
+  --color-tekst-2-donker: #bfc5ce;
+  --color-lijn-donker: #484d55;
+  --color-veldrand-donker: #9099a5;
+  --color-link-donker: #a9c8ff;
+  --color-fout-donker: #ffaa98;
+
+  --color-carpass: #1f7a3d;
+
+  --font-sans: var(--font-dm-sans), Arial, sans-serif;
+  --font-display: var(--font-archivo), Arial, sans-serif;
+}
+
+/*
+ * TYPESCHAAL — mobiele maat tot 600 px, desktopmaat vanaf 1.200 px, daartussen vloeiend.
+ */
+@utility t-display {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 1rem + 5.333vw, 5rem);
+  line-height: clamp(3.125rem, 1.25rem + 5vw, 5rem);
+  font-weight: 750;
+  font-stretch: 96%;
+  letter-spacing: -0.035em;
+}
+@utility t-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 1rem + 4vw, 4rem);
+  line-height: clamp(2.75rem, 1.25rem + 4vw, 4.25rem);
+  font-weight: 700;
+  font-stretch: 96%;
+  letter-spacing: -0.03em;
+}
+@utility t-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.25rem + 2vw, 2.75rem);
+  line-height: clamp(2.25rem, 1.5rem + 2vw, 3rem);
+  font-weight: 650;
+  font-stretch: 98%;
+  letter-spacing: -0.025em;
+}
+@utility t-h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.25rem + 0.667vw, 1.75rem);
+  line-height: clamp(1.875rem, 1.625rem + 0.667vw, 2.125rem);
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: -0.015em;
+}
+@utility t-intro {
+  font-size: clamp(1.25rem, 1.125rem + 0.333vw, 1.375rem);
+  line-height: clamp(1.75rem, 1.5rem + 0.667vw, 2rem);
+  font-weight: 450;
+}
+@utility t-body {
+  font-size: clamp(1rem, 0.875rem + 0.333vw, 1.125rem);
+  line-height: clamp(1.5625rem, 1.375rem + 0.5vw, 1.75rem);
+  font-weight: 400;
+}
+@utility t-klein {
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+  font-weight: 400;
+}
+@utility t-nav {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 650;
+}
+@utility t-knop {
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+}
+@utility t-bovenlabel {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+@utility t-prijs {
+  font-size: clamp(1.5rem, 1.25rem + 0.667vw, 1.75rem);
+  line-height: clamp(1.75rem, 1.5rem + 0.667vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Donkere zones gebruiken de waarden uit de kolom "Zwarte achtergrond" */
+@utility vlak-donker {
+  background-color: #000;
+  color: #fff;
+  --kleur-tekst-2: var(--color-tekst-2-donker);
+  --kleur-lijn: var(--color-lijn-donker);
+  --kleur-veldrand: var(--color-veldrand-donker);
+  --kleur-link: var(--color-link-donker);
+  --kleur-fout: var(--color-fout-donker);
+  --kleur-focus: #fff;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --kleur-tekst-2: var(--color-tekst-2);
+  --kleur-lijn: var(--color-lijn);
+  --kleur-veldrand: var(--color-veldrand);
+  --kleur-link: var(--color-link);
+  --kleur-fout: var(--color-fout);
+  --kleur-focus: #000;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-sans);
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 16;
+}
+
+/* Geen horizontaal scrollen op gsm door sliders */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Toetsenbordfocus: rechthoekige buitenlijn van 2 px met 3 px vrije ruimte */
+:focus-visible {
+  outline: 2px solid var(--kleur-focus);
+  outline-offset: 3px;
+}
+
+/* Tekstlinks altijd met onderlijning */
+.tekstlink {
+  color: var(--kleur-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+::selection {
+  background: var(--color-infovlak);
+  color: #000;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * INTRO — BMW-logo draait en wordt het Cartist-beeldmerk (zie components/layout/Intro.tsx).
+ * Zonder JavaScript is data-intro leeg: dan blijft de intro verborgen.
+ */
+.intro {
+  display: none;
+}
+html[data-intro="actief"] .intro {
+  display: flex;
+  /* Vangnet: mocht het script niet laden, dan verdwijnt de intro toch */
+  animation: intro-vangnet 0.4s 9s forwards;
+}
+[data-intro-doel] {
+  transition: opacity 0.35s ease;
+}
+html[data-intro="actief"] [data-intro-doel] {
+  opacity: 0;
+  animation: intro-vangnet-logo 0.4s 9s forwards;
+}
+@keyframes intro-vangnet {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+@keyframes intro-vangnet-logo {
+  to {
+    opacity: 1;
+  }
 }

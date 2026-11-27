@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cartist — website
 
-## Getting Started
+Next.js (App Router) + TypeScript + Tailwind CSS. Wordt gebouwd als vaste pagina's voor GitHub Pages.
 
-First, run the development server:
+## Starten
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev     # lokaal bekijken op http://localhost:3000
+npm run build   # bouwt de volledige site in de map /out
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Waar staat wat?
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Map | Waarvoor |
+|---|---|
+| `src/app/` | De pagina's. Elke map is een pagina (`aanbod`, `contact`, …). |
+| `src/content/` | Alle teksten per pagina, letterlijk uit de copy. **Teksten aanpassen? Hier.** |
+| `src/data/wagens.ts` | De wagens (nu voorbeeldwagens). Later te vervangen door AutoScout24. |
+| `src/data/reviews.ts` | Reviews (nu VOORBEELDREVIEWS, niet online zetten). |
+| `src/components/` | Bouwstenen: header, footer, Cartist-knop, sliders, formulieren. |
+| `src/app/globals.css` | Huisstijl: kleuren en typeschaal (uit Cartist-Huisstijl). |
+| `src/fonts/` | Archivo en DM Sans (eigen fontbestanden uit de huisstijl). |
+| `public/images/` | Foto's — zie `FOTO-BRONNEN.md` (allemaal tijdelijk). |
+| `public/logo/` | Logo's uit de huisstijl. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Instellingen (bestand `.env.local`)
 
-## Learn More
+```
+NEXT_PUBLIC_FORM_ENDPOINT=https://formspree.io/f/xxxxxxx   # formulieren -> e-mail
+NEXT_PUBLIC_BASE_PATH=/naam-van-repository                  # enkel op github.io zonder eigen domein
+```
 
-To learn more about Next.js, take a look at the following resources:
+Zonder `NEXT_PUBLIC_FORM_ENDPOINT` staan de formulieren in testmodus (er wordt niets verstuurd).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Voor de site online gaat
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ ] Voorbeeldreviews vervangen door echte Google-reviews (`src/data/reviews.ts`)
+- [ ] Voorbeeldwagens vervangen / AutoScout24 koppelen (`src/data/wagens.ts`)
+- [ ] Eigen foto's (`public/images/`), ook van Steven & Isolde (Over ons)
+- [ ] Alle `[TEKST ONTBREEKT]` invullen (adres, telefoon, e-mail, openingsuren, jaartal, cijfers)
+- [ ] Formulier koppelen (`NEXT_PUBLIC_FORM_ENDPOINT`)
