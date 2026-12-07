@@ -99,9 +99,6 @@ export function AlpinaHero({
     const muur = document.createElement("canvas");
     const mctx = muur.getContext("2d", { alpha: false })!;
     let kamer: HTMLImageElement | null = null;
-    // Hulpcanvas voor het autobeeld (randen wegvloeien)
-    const uitsnede = document.createElement("canvas");
-    const lctx = uitsnede.getContext("2d")!;
     let muurKlaar = false;
 
     // Maat en compositie (in canvaspixels): S = breedte van het referentievlak (1920) op het scherm, (cx, cy) = midden
@@ -119,6 +116,14 @@ export function AlpinaHero({
     let rafTeken = 0;
     let bandBreedte = -1; // hoe ver de titelband kan schuiven (gemeten bij de eerste keer en na elke herschaling)
     const geladen = new Map<number, HTMLImageElement>();
+    /**
+     * Voorbereide standen (desktop en liggend): het autobeeld al op schermmaat en met zacht wegvloeiende randen, op een
+     * eigen canvas. Eén keer per stand (en per schermmaat) in plaats van bij elk getekend beeld: tijdens het draaien
+     * moet de browser enkel nog dat canvas plaatsen. Voorheen werd een gedeeld hulpcanvas bij bijna elk beeld van maat
+     * veranderd en opnieuw bewerkt (haperen).
+     */
+    const klaar = new Map<number, { maat: number; canvas: HTMLCanvasElement }>();
+    const bereiden = new Set<number>();
     const bezig = new Set<number>();
     const mislukt = new Set<number>();
 
@@ -152,6 +157,7 @@ export function AlpinaHero({
         serie++;
         stap = reeks === "small" ? 2 : 1;
         geladen.clear();
+        klaar.clear();
         bezig.clear();
         mislukt.clear();
         kamer = null;
@@ -167,7 +173,51 @@ export function AlpinaHero({
       }
       muurKlaar = false;
       getekend = -1;
+      // Nieuwe schermmaat: de voorbereide standen opnieuw maken (gebeurt vanzelf bij het tekenen)
+      if (klaar.size && [...klaar.values()][0].maat !== S) klaar.clear();
     };
+
+    /** Stand n voorbereiden: verkleinen (indien mogelijk buiten de hoofdtaak) en de randen laten wegvloeien */
+    async function bereidVoor(n: number, img: HTMLImageElement | ImageBitmap) {
+      const [, , bw, bh] = alpinaCrops[n];
+      const r = S / 1920;
+      const dw = Math.max(1, Math.round(r * bw));
+      const dh = Math.max(1, Math.round(r * bh));
+      const maatNu = S;
+      let bron: HTMLImageElement | ImageBitmap = img;
+      if ("createImageBitmap" in window && img instanceof HTMLImageElement) {
+        try {
+          bron = await createImageBitmap(img, { resizeWidth: dw, resizeHeight: dh, resizeQuality: "high" });
+        } catch {
+          bron = img;
+        }
+      }
+      if (maatNu !== S || !geladen.has(n)) return; // intussen herschaald of niet meer nodig
+      const c = document.createElement("canvas");
+      c.width = dw;
+      c.height = dh;
+      const l = c.getContext("2d")!;
+      l.imageSmoothingQuality = "high";
+      l.drawImage(bron, 0, 0, dw, dh);
+      if ("close" in bron) bron.close();
+      l.globalCompositeOperation = "destination-in";
+      let g = l.createLinearGradient(0, 0, dw, 0);
+      g.addColorStop(0, "rgb(0 0 0 / 0)");
+      g.addColorStop(0.06, "#000");
+      g.addColorStop(0.94, "#000");
+      g.addColorStop(1, "rgb(0 0 0 / 0)");
+      l.fillStyle = g;
+      l.fillRect(0, 0, dw, dh);
+      g = l.createLinearGradient(0, 0, 0, dh);
+      g.addColorStop(0, "rgb(0 0 0 / 0)");
+      g.addColorStop(0.05, "#000");
+      g.addColorStop(0.9, "#000");
+      g.addColorStop(1, "rgb(0 0 0 / 0)");
+      l.fillStyle = g;
+      l.fillRect(0, 0, dw, dh);
+      klaar.set(n, { maat: maatNu, canvas: c });
+      plan();
+    }
 
     /** Showroom uitrekken: buitenkant, lichtstreep, zijmuur, achterwand (achter de wagen), en gespiegeld rechts */
     const tekenMuur = () => {
@@ -241,37 +291,17 @@ export function AlpinaHero({
         if (y + bh < h) vloei(y + bh, y + bh * 0.9);
         getekend = n;
       } else if (img) {
-        const [x, y, bw, bh] = alpinaCrops[n];
+        const [x, y] = alpinaCrops[n];
         const r = S / 1920;
-        // Het bijgesneden autobeeld (met schaduw) eerst apart tekenen en de randen laten wegvloeien,
-        // zodat de rand van de uitsnede niet als een streep of kader op de showroom te zien is
-        const dw = Math.max(1, Math.round(r * bw));
-        const dh = Math.max(1, Math.round(r * bh));
-        if (uitsnede.width !== dw || uitsnede.height !== dh) {
-          uitsnede.width = dw;
-          uitsnede.height = dh;
-        } else lctx.clearRect(0, 0, dw, dh);
-        lctx.globalCompositeOperation = "source-over";
-        lctx.imageSmoothingQuality = "high";
-        lctx.drawImage(img, 0, 0, dw, dh);
-        lctx.globalCompositeOperation = "destination-in";
-        let g = lctx.createLinearGradient(0, 0, dw, 0);
-        g.addColorStop(0, "rgb(0 0 0 / 0)");
-        g.addColorStop(0.06, "#000");
-        g.addColorStop(0.94, "#000");
-        g.addColorStop(1, "rgb(0 0 0 / 0)");
-        lctx.fillStyle = g;
-        lctx.fillRect(0, 0, dw, dh);
-        g = lctx.createLinearGradient(0, 0, 0, dh);
-        g.addColorStop(0, "rgb(0 0 0 / 0)");
-        g.addColorStop(0.05, "#000");
-        g.addColorStop(0.9, "#000");
-        g.addColorStop(1, "rgb(0 0 0 / 0)");
-        lctx.fillStyle = g;
-        lctx.fillRect(0, 0, dw, dh);
-        lctx.globalCompositeOperation = "source-over";
-        ctx.drawImage(uitsnede, Math.round(cx + r * (x - 960)), Math.round(cy + r * (y - 540)));
-        getekend = n;
+        const vb = klaar.get(n);
+        if (vb && vb.maat === S) {
+          ctx.drawImage(vb.canvas, Math.round(cx + r * (x - 960)), Math.round(cy + r * (y - 540)));
+          getekend = n;
+        } else if (!bereiden.has(n)) {
+          // Nog niet voorbereid (bv. net herschaald): nu voorbereiden; tot dan blijft het vorige beeld staan
+          bereiden.add(n);
+          bereidVoor(n, img).finally(() => bereiden.delete(n));
+        }
       }
       // Intro: donkere blokken die het beeld onthullen (overlappend getekend: geen naden)
       const verstreken = performance.now() - introStart;
@@ -310,7 +340,10 @@ export function AlpinaHero({
         bezig.delete(n);
         if (actief) {
           geladen.set(n, img);
-          plan();
+          if (reeks !== "mobiel" && !bereiden.has(n)) {
+            bereiden.add(n);
+            bereidVoor(n, img).finally(() => bereiden.delete(n));
+          } else plan();
         }
       };
       img.src = asset(`${MAP}/${reeks}/${pad(n)}.webp`);
@@ -343,14 +376,32 @@ export function AlpinaHero({
       if (mobiel) for (let k = 0; k < FRAMES; k += 8) rij.push(k); // grof raster: nooit ver van een geladen beeld
       if (mislukt.has(doel)) rij.push(0);
 
-      // Dichtstbijzijnde geladen beeld tekenen
-      let beste: number | undefined;
-      for (const i of geladen.keys()) if (beste === undefined || afstand(doel, i) < afstand(doel, beste)) beste = i;
+      // Welk beeld tekenen? Het doel zelf als het klaarstaat. Anders het klaarstaande beeld dat het dichtst bij het
+      // doel ligt, maar enkel op de weg van het getekende beeld naar het doel: de wagen draait zo altijd mee in de
+      // richting van het scrollen en springt nooit naar een stand ver ernaast (om daarna terug te springen).
+      const bruikbaar = (i: number) => geladen.has(i) && (mobiel || klaar.get(i)?.maat === S);
+      let beste: number | undefined = bruikbaar(doel) ? doel : undefined;
+      if (beste === undefined && getekend >= 0 && bruikbaar(getekend)) {
+        beste = getekend;
+        const weg = afstand(getekend, doel);
+        const zin = afstand(rond(getekend + 1), doel) < weg ? 1 : -1;
+        for (let k = 1; k < weg; k++) {
+          const i = rond(getekend + k * zin);
+          if (bruikbaar(i)) beste = i;
+        }
+      }
+      // Nog niets getekend (begin): het dichtstbijzijnde klaarstaande beeld
+      if (beste === undefined)
+        for (const i of geladen.keys()) if (bruikbaar(i) && (beste === undefined || afstand(doel, i) < afstand(doel, beste))) beste = i;
       const introLoopt = performance.now() - introStart < INTRO_DUUR + 50;
       if (beste !== undefined && (beste !== getekend || (!muurKlaar && reeks !== "mobiel") || introLoopt)) teken(beste);
       else if (beste === undefined) teken(-1);
       // Geheugen: enkel de wachtrij en het getekende beeld bewaren
-      for (const i of geladen.keys()) if (i !== beste && !rij.includes(i)) geladen.delete(i);
+      for (const i of geladen.keys())
+        if (i !== beste && i !== getekend && !rij.includes(i)) {
+          geladen.delete(i);
+          klaar.delete(i);
+        }
       for (const i of rij) {
         if (bezig.size >= (i === doel ? 6 : mobiel ? 6 : 4)) break;
         if (geladen.has(i) || bezig.has(i) || mislukt.has(i)) continue;
@@ -416,7 +467,10 @@ export function AlpinaHero({
           if (!inBeeld) speelIntro();
           getekend = -1;
           plan();
-        } else geladen.clear();
+        } else {
+          geladen.clear();
+          klaar.clear();
+        }
         inBeeld = actief;
       },
       { rootMargin: "200px" },
