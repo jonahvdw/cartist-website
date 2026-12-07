@@ -6,6 +6,7 @@ import { introScript } from "@/components/layout/intro-script";
 import { NaarBoven } from "@/components/layout/NaarBoven";
 import { RevealWaarnemer } from "@/components/layout/RevealWaarnemer";
 import { BeeldWaarnemer } from "@/components/layout/BeeldWaarnemer";
+import { HeroVoorladen } from "@/components/layout/HeroVoorladen";
 import { LusPauze } from "@/components/layout/LusPauze";
 import { CookieMelding } from "@/components/layout/CookieMelding";
 import { ServiceWorker } from "@/components/layout/ServiceWorker";
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NaarBoven />
         <CookieMelding />
         <ServiceWorker />
+        <HeroVoorladen />
       </body>
     </html>
   );

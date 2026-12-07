@@ -523,7 +523,10 @@ export function AlpinaHero({
       // Uitgepakt houden: de gekozen stand en de buren, ruimer in de draairichting. De bestanden zijn al binnen, dus
       // dit is enkel nog uitpakken (snel, buiten de hoofdtaak).
       const mobiel = isMobiel(reeks);
-      const vooruit = Math.min(mobiel ? 28 : 20, (mobiel ? 12 : reeks === "large" ? 6 : 9) + Math.round(snelheid * 4));
+      const plafond = mobiel ? 28 : 20;
+      // Nog niet gescrold (o.a. tijdens de laadanimatie): meteen het volle venster vooruit klaarzetten, zodat het
+      // begin van de draai er al staat wanneer je begint te scrollen
+      const vooruit = p === 0 ? plafond : Math.min(plafond, (mobiel ? 12 : reeks === "large" ? 6 : 9) + Math.round(snelheid * 4));
       const terug = mobiel ? 4 : 3;
       const rij = [doel];
       for (let k = 1; k <= vooruit; k++) {
