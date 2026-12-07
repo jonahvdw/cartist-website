@@ -6,18 +6,24 @@ import { useEffect, useRef } from "react";
  * Kleine scroll-aanwijzer voor de scrollende hero's (aanbod, onderhoud & herstellingen):
  * een muisje met een bolletje dat naar beneden glijdt en het woord "Scroll". Op aanraakschermen (gsm, tablet)
  * in de plaats een vinger die naar boven veegt met het woord "Swipe".
- * Verdwijnt zodra de bezoeker begint te scrollen en komt terug bovenaan de pagina.
+ * Verdwijnt zodra de bezoeker begint te scrollen en komt terug bovenaan de pagina. Met `totEinde` blijft hij staan tot
+ * de scrollanimatie van de hero (de omringende <section>) voorbij is.
  */
-export function ScrollWijzer({ className = "" }: { className?: string }) {
+export function ScrollWijzer({ className = "", totEinde = false }: { className?: string; totEinde?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let raf = 0;
+    const sectie = totEinde ? el.closest("section") : null;
     const kijk = () => {
       raf = 0;
-      el.classList.toggle("is-weg", window.scrollY > 40);
+      if (sectie) {
+        // Weg zodra de vastgezette hero helemaal doorlopen is (de onderkant van de sectie bereikt de onderkant van het scherm)
+        const r = sectie.getBoundingClientRect();
+        el.classList.toggle("is-weg", r.bottom <= window.innerHeight + 2);
+      } else el.classList.toggle("is-weg", window.scrollY > 40);
     };
     const opScroll = () => {
       if (!raf) raf = requestAnimationFrame(kijk);
@@ -28,7 +34,7 @@ export function ScrollWijzer({ className = "" }: { className?: string }) {
       window.removeEventListener("scroll", opScroll);
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [totEinde]);
 
   return (
     <div ref={ref} aria-hidden="true" className={`scroll-wijzer ${className}`}>

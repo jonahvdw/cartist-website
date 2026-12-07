@@ -246,6 +246,9 @@ export function AanbodHero({
     let raf = 0;
     let vorige = -1;
     let bandKlaar = false;
+    /** Gsm: de zacht gevolgde scrollstand (-1 = nog niet gezet) */
+    let glad = -1;
+    let gladTijd = 0;
     const bandBaan = band.querySelector<HTMLElement>(".aanbod-band-baan")!;
 
     /*
@@ -410,15 +413,28 @@ export function AanbodHero({
       const vh = window.innerHeight;
       const w = window.innerWidth;
       const ruw = klem(-r.top / Math.max(1, r.height - vh));
-      const p = ruw * SCROLL_EINDE;
-      const zelfde = Math.abs(p - vorige) < 0.0002;
-      vorige = p;
 
       // Einde van de scrollreeks (de vijfde kaart staat): de finale speelt vanzelf af
       if (ruw >= 0.995) {
         startFinale();
         return;
       }
+
+      // Gsm/tablet: de zoom volgt het scrollen met een korte, zachte vertraging. Een vinger (en het natrillen na een
+      // veeg) geeft onregelmatige scrollstappen; de zoom sprong daar elke keer mee en voelde stroef aan. Nu glijdt hij
+      // telkens vloeiend naar de stand van het scrollen (± 0,1 s). Computers: rechtstreeks, zoals voorheen.
+      const nu = performance.now();
+      if (!aanraak || forceer || glad < 0) glad = ruw;
+      else {
+        const dt = Math.min(64, nu - gladTijd);
+        glad += (ruw - glad) * (1 - Math.exp(-dt / 90));
+        if (Math.abs(ruw - glad) < 0.0004) glad = ruw;
+      }
+      gladTijd = nu;
+      if (glad !== ruw) plan();
+      const p = glad * SCROLL_EINDE;
+      const zelfde = Math.abs(p - vorige) < 0.0002;
+      vorige = p;
 
       /* — 1. Zoom — */
       const z = fase(p, 0, ZOOM_EINDE);

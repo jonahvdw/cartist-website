@@ -775,10 +775,14 @@ export function AlpinaHero({
             </span>
           </div>
 
-          {/* Kaart: desktop rechts naast de wagen; gsm/tablet compact rechtsboven */}
-          <div className="alpina-kaart-plaats">{kaart}</div>
+          {/* Kaart: desktop rechts naast de wagen; gsm/tablet compact rechtsboven. Gsm: de veeg-aanwijzing links naast
+              de kaart, zichtbaar tot de draai helemaal voorbij is */}
+          <div className="alpina-kaart-plaats">
+            {kaart}
+            <ScrollWijzer className="alpina-swipe" totEinde />
+          </div>
 
-          <ScrollWijzer />
+          <ScrollWijzer className="alpina-scroll" />
         </div>
       </section>
     </>

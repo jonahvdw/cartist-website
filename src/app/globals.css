@@ -1976,6 +1976,25 @@ main > .aanbod-hero.vlak-donker:first-child {
   .scroll-wijzer-tekst-veeg { display: inline; }
 }
 
+/* Onderhoud-hero: op gsm (aanraakscherm, smal) de veeg-aanwijzing links naast de kaart, tot de draai voorbij is;
+   elders de gewone aanwijzer onderaan */
+.alpina-swipe { display: none; }
+@media (hover: none) and (pointer: coarse) and (max-width: 639px) {
+  .alpina-scroll { display: none; }
+  .alpina-swipe {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    left: auto;
+    right: calc(100% + 0.5rem);
+    bottom: auto;
+    top: 50%;
+    translate: 0 -50%;
+    width: calc(100vw - 100% - 2.5rem);
+  }
+  .alpina-swipe.is-weg { translate: 0 calc(-50% + 0.5rem); }
+}
+
 /* Aanbod: onder het zinnetje, dat iets hoger komt */
 .aanbod-hero .aanbod-voet { margin-bottom: clamp(3.75rem, 8svh, 4.75rem); }
 @media (prefers-reduced-motion: reduce) {
