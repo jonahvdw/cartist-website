@@ -4,7 +4,11 @@
  *
  *   node scripts/beelden-optimaliseren.mjs
  *
- * Draait vanzelf vóór `npm run build` (prebuild). Enkel nieuwe of gewijzigde beelden worden opnieuw gemaakt.
+ * Draait vanzelf vóór `npm run build` (prebuild). Enkel nieuwe of gewijzigde beelden worden opnieuw gemaakt: van elk
+ * bronbeeld wordt een vingerafdruk (SHA-1 van de inhoud) bewaard in public/geoptimaliseerd/.bronnen.json. Dat werkt
+ * ook op GitHub Actions, waar de map tussen twee publicaties bewaard wordt (actions/cache) maar elk bestand een nieuwe
+ * wijzigingsdatum krijgt. Versies van beelden die niet meer bestaan (bv. een via het CMS verwijderde wagen) worden
+ * opgeruimd.
  *
  * - Uitvoer: /public/geoptimaliseerd/<pad zonder extensie>-<breedte>.webp, en voor foto's (zonder transparantie) ook
  *   dezelfde breedtes als .avif (± 20-30 % kleiner; de browser kiest AVIF en valt anders terug op WebP, zie Beeld.tsx)
@@ -15,7 +19,8 @@
  *   transparantie verliesvrij in webp (verliesvrije AVIF is daar groter, dus geen AVIF voor logo's).
  */
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,45 +49,83 @@ function bestanden(map) {
   return uit;
 }
 
-const oud = existsSync(lijstPad) ? JSON.parse(readFileSync(lijstPad, "utf8")) : {};
+const bronnenPad = join(uitvoer, ".bronnen.json");
+const oudeBronnen = existsSync(bronnenPad) ? JSON.parse(readFileSync(bronnenPad, "utf8")) : {};
+const bronnen = {};
 const lijst = {};
 const avif = [];
 let gemaakt = 0;
+let overgeslagen = 0;
 
-for (const pad of [...bestanden(join(publiek, "images")), ...bestanden(join(publiek, "logo"))]) {
+async function verwerk(pad) {
   const sleutel = "/" + relative(publiek, pad).split("\\").join("/");
-  if (OVERSLAAN.some((r) => r.test(sleutel))) continue;
+  if (OVERSLAAN.some((r) => r.test(sleutel))) return;
 
-  const { width = 0, hasAlpha } = await sharp(pad).metadata();
-  if (!width) continue;
+  const inhoud = readFileSync(pad);
+  const hash = createHash("sha1").update(inhoud).digest("hex");
+  const { width = 0, hasAlpha } = await sharp(inhoud).metadata();
+  if (!width) return;
   // Alle standaardbreedtes kleiner dan het origineel, plus het origineel zelf (nooit vergroten)
-  const breedtes = [...BREEDTES.filter((b) => b < width), Math.min(width, BREEDTES.at(-1))];
-  const uniek = [...new Set(breedtes)];
+  const uniek = [...new Set([...BREEDTES.filter((b) => b < width), Math.min(width, BREEDTES.at(-1))])];
   lijst[sleutel] = uniek;
+  if (!hasAlpha) avif.push(sleutel);
+  bronnen[sleutel] = hash;
 
   const basis = join(uitvoer, sleutel.replace(BEELD, ""));
-  mkdirSync(dirname(basis), { recursive: true });
-  const bronTijd = statSync(pad).mtimeMs;
-  for (const b of uniek) {
-    const doel = `${basis}-${b}.webp`;
-    if (existsSync(doel) && statSync(doel).mtimeMs >= bronTijd && oud[sleutel]) continue;
-    const opties = hasAlpha ? { lossless: true, effort: 6 } : { quality: 82, effort: 6, smartSubsample: true };
-    await sharp(pad).resize({ width: b, withoutEnlargement: true }).webp(opties).toFile(doel);
-    gemaakt++;
+  const doelen = uniek.flatMap((b) => [`${basis}-${b}.webp`, ...(hasAlpha ? [] : [`${basis}-${b}.avif`])]);
+  // Ongewijzigd en alle versies aanwezig: overslaan
+  if (oudeBronnen[sleutel] === hash && doelen.every((d) => existsSync(d))) {
+    overgeslagen++;
+    return;
   }
-  if (hasAlpha) continue;
-  avif.push(sleutel);
+  mkdirSync(dirname(basis), { recursive: true });
   for (const b of uniek) {
-    const doel = `${basis}-${b}.avif`;
-    if (existsSync(doel) && statSync(doel).mtimeMs >= bronTijd) continue;
-    await sharp(pad)
+    const opties = hasAlpha ? { lossless: true, effort: 6 } : { quality: 82, effort: 6, smartSubsample: true };
+    await sharp(inhoud).resize({ width: b, withoutEnlargement: true }).webp(opties).toFile(`${basis}-${b}.webp`);
+    gemaakt++;
+    if (hasAlpha) continue;
+    await sharp(inhoud)
       .resize({ width: b, withoutEnlargement: true })
       .avif({ quality: 60, effort: 5, chromaSubsampling: "4:4:4" })
-      .toFile(doel);
+      .toFile(`${basis}-${b}.avif`);
     gemaakt++;
   }
 }
 
-writeFileSync(lijstPad, JSON.stringify(lijst, null, 0) + "\n");
+// Een paar beelden tegelijk (sharp gebruikt per beeld zelf ook meerdere kernen)
+const rij = [...bestanden(join(publiek, "images")), ...bestanden(join(publiek, "logo"))];
+await Promise.all(
+  Array.from({ length: 3 }, async () => {
+    while (rij.length) await verwerk(rij.shift());
+  }),
+);
+
+// Opruimen: versies van bronbeelden die niet meer bestaan
+let opgeruimd = 0;
+const geldig = new Set(
+  Object.entries(lijst).flatMap(([sleutel, breedtes]) =>
+    breedtes.flatMap((b) => [".webp", ".avif"].map((ext) => join(uitvoer, sleutel.replace(BEELD, "")) + `-${b}${ext}`)),
+  ),
+);
+function ruimOp(map) {
+  if (!existsSync(map)) return;
+  for (const naam of readdirSync(map)) {
+    const p = join(map, naam);
+    if (statSync(p).isDirectory()) {
+      ruimOp(p);
+      if (readdirSync(p).length === 0) rmSync(p, { recursive: true });
+    } else if (/\.(webp|avif)$/.test(naam) && !geldig.has(p)) {
+      rmSync(p);
+      opgeruimd++;
+    }
+  }
+}
+ruimOp(uitvoer);
+
+const gesorteerd = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
+writeFileSync(bronnenPad, JSON.stringify(gesorteerd(bronnen), null, 0) + "\n");
+writeFileSync(lijstPad, JSON.stringify(gesorteerd(lijst), null, 0) + "\n");
 writeFileSync(avifPad, JSON.stringify(avif.sort(), null, 0) + "\n");
-console.log(`Beelden: ${Object.keys(lijst).length} bronbestanden, ${gemaakt} nieuwe versies gemaakt.`);
+console.log(
+  `Beelden: ${Object.keys(lijst).length} bronbestanden — ${overgeslagen} ongewijzigd, ${gemaakt} nieuwe versies gemaakt, ${opgeruimd} oude versies opgeruimd.`,
+);

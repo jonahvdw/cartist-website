@@ -29,6 +29,21 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
       - run: npm ci
+      # Verkleinde beelden (WebP/AVIF) van de vorige publicatie terugzetten: enkel nieuwe of gewijzigde foto's
+      # moeten dan nog gemaakt worden (zie scripts/beelden-optimaliseren.mjs). Scheelt ± 15-20 minuten.
+      - name: Verkleinde beelden van vorige keer
+        uses: actions/cache@v4
+        with:
+          path: public/geoptimaliseerd
+          key: beelden-${{ hashFiles('public/images/**', 'public/logo/**', 'scripts/beelden-optimaliseren.mjs') }}
+          restore-keys: beelden-
+      # Bouwcache van Next.js
+      - name: Bouwcache van vorige keer
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**') }}
+          restore-keys: next-${{ hashFiles('package-lock.json') }}-
       - name: Site bouwen
         run: npm run build
         env:
