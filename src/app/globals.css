@@ -1601,7 +1601,7 @@ main > .alpina-hero.vlak-donker:first-child {
 }
 /* Gsm: de kaart iets lager, zodat ze tijdens het draaien de motorkap lichtjes bedekt (zie mobielY in AlpinaHero) */
 @media (max-width: 639px) {
-  .alpina-kaart-plaats { top: 9.25rem; }
+  .alpina-kaart-plaats { --kaart-zakt: 3rem; top: calc(7.25rem + var(--kaart-zakt)); }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .alpina-graden { left: 2rem; }

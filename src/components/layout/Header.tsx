@@ -18,7 +18,12 @@ export function Header() {
   useEffect(() => {
     const eerste = document.querySelector("main > :first-child");
     const donkereTop = !!eerste?.classList.contains("vlak-donker");
-    const bijwerken = () => setOverlay(donkereTop && window.scrollY < 8);
+    // Enkel bij een verandering bijwerken (niet bij elke scrollgebeurtenis een React-update aanvragen)
+    let vorige: boolean | null = null;
+    const bijwerken = () => {
+      const nu = donkereTop && window.scrollY < 8;
+      if (nu !== vorige) setOverlay((vorige = nu));
+    };
     bijwerken();
     window.addEventListener("scroll", bijwerken, { passive: true });
     return () => window.removeEventListener("scroll", bijwerken);

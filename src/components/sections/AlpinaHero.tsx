@@ -390,11 +390,10 @@ export function AlpinaHero({
     let introStart = rustig ? -Infinity : performance.now();
     /** Gsm: het volledige vlak (achtergrond) is getekend; daarna volstaat per stand het beeld zelf */
     let mobielVol = false;
+    const bandTekst = (band.firstElementChild as HTMLElement | null) ?? band;
     /** Gsm: verticale plaats van het staande beeld (de wagen tussen de kaart en de titel) */
     const mobielY = (bh: number) => {
-      // Gsm: de kaart (lager gezet in globals.css) mag de motorkap lichtjes bedekken; de wagen blijft zo goed als op
-      // dezelfde hoogte. Tablet: kleine overlap.
-      const overlap = bh * (doek.clientWidth < 640 ? 0.12 : 0.04);
+      const overlap = bh * 0.04;
       const ruimte = plaats!.titelBoven - (plaats!.kaartOnder - overlap);
       return Math.round(plaats!.kaartOnder - overlap + ruimte / 2 - bh * 0.5);
     };
@@ -430,8 +429,14 @@ export function AlpinaHero({
           const plak = doek.getBoundingClientRect();
           const dpr = w / Math.max(1, plak.width);
           const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
+          // Gsm: de kaart staat --kaart-zakt lager (globals.css) zodat ze de motorkap lichtjes bedekt; de wagen blijft
+          // op zijn plaats (gerekend vanaf de kaart zonder die verschuiving)
+          const zakt = kaartEl
+            ? (parseFloat(getComputedStyle(kaartEl).getPropertyValue("--kaart-zakt")) || 0) *
+              parseFloat(getComputedStyle(document.documentElement).fontSize)
+            : 0;
           plaats = {
-            kaartOnder: kaartEl ? (kaartEl.getBoundingClientRect().bottom - plak.top) * dpr : h * 0.3,
+            kaartOnder: kaartEl ? (kaartEl.getBoundingClientRect().bottom - zakt - plak.top) * dpr : h * 0.3,
             titelBoven: (band.getBoundingClientRect().top - plak.top) * dpr,
           };
         }
@@ -554,7 +559,9 @@ export function AlpinaHero({
       if (gradenRef.current && gradenRef.current.textContent !== graden) gradenRef.current.textContent = graden;
       if (balkRef.current) balkRef.current.style.transform = `scaleX(${p})`;
       if (bandBreedte < 0) bandBreedte = Math.max(0, band.scrollWidth - band.clientWidth);
-      band.style.setProperty("--x", `${-p * bandBreedte}px`);
+      // Rechtstreeks op de schuivende tekst (niet als variabele op de band: die erft naar elk woord en elk embleem
+      // door, zodat de browser bij elk beeld de hele titel opnieuw moest nakijken)
+      bandTekst.style.transform = `translate3d(${(-p * bandBreedte).toFixed(1)}px, 0, 0)`;
     };
     function plan() {
       if (!rafTeken) rafTeken = requestAnimationFrame(bijwerken);
