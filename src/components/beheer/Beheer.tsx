@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { cn, formatKm, formatPrijs } from "@/lib/utils";
+import { asset, cn, formatKm, formatPrijs } from "@/lib/utils";
 import { Container, KnopButton, Strepen } from "@/components/ui/basis";
 
 /**
@@ -111,7 +111,7 @@ export function Beheer() {
   if (ingelijst)
     return (
       <section className="bg-papier px-6 pt-32 pb-20">
-        <a href="/beheer/" target="_top" className="t-body font-[650] underline">
+        <a href={asset("/beheer/")} target="_top" className="t-body font-[650] underline">
           Open het beheer in een eigen venster
         </a>
       </section>
@@ -297,7 +297,7 @@ function Dashboard({ sessie, uitloggen }: { sessie: Sessie; uitloggen: () => voi
             <li key={w.slug} className="flex flex-wrap items-center gap-4 rounded-2xl border border-lijn bg-white p-4">
               {w.fotos?.[0] && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={w.fotos[0].src} alt="" width={96} height={72} className="h-[72px] w-24 rounded-lg bg-papier object-cover" />
+                <img src={asset(w.fotos[0].src)} alt="" width={96} height={72} className="h-[72px] w-24 rounded-lg bg-papier object-cover" />
               )}
               <div className="min-w-0 flex-1">
                 <p className="font-[650]">{w.merk} {w.uitvoering}</p>
@@ -305,7 +305,7 @@ function Dashboard({ sessie, uitloggen }: { sessie: Sessie; uitloggen: () => voi
                   {[w.bouwjaar, w.kilometerstand !== undefined && `${formatKm(w.kilometerstand)} km`, w.prijs !== undefined && formatPrijs(w.prijs)].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              <a href={`/aanbod/${w.slug}/`} target="_blank" rel="noopener noreferrer" className="t-klein font-[650] underline underline-offset-4 hover:text-kobalt">
+              <a href={asset(`/aanbod/${w.slug}/`)} target="_blank" rel="noopener noreferrer" className="t-klein font-[650] underline underline-offset-4 hover:text-kobalt">
                 Bekijken
               </a>
               <button
@@ -472,7 +472,7 @@ function WagenFormulier({
   fout: (e: unknown) => void;
 }) {
   const [fotos, setFotos] = useState<Foto[]>(() =>
-    (bestaand?.fotos ?? []).map((f, i) => ({ id: `bestaand-${i}`, naam: f.alt ?? f.src, url: f.src, bestaand: f.src })),
+    (bestaand?.fotos ?? []).map((f, i) => ({ id: `bestaand-${i}`, naam: f.alt ?? f.src, url: asset(f.src), bestaand: f.src })),
   );
   const [opties, setOpties] = useState<string[]>(() => bestaand?.opties ?? []);
   const [bezig, setBezig] = useState("");
