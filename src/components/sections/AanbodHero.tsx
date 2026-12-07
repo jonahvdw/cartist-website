@@ -31,7 +31,7 @@ const ZOOM_EINDE = 0.45;
 /**
  * Waar de scrollreeks stopt: net nadat de vijfde USP-kaart volledig staat (start 0.51 + 4 × 0.066 + 0.07 ≈ 0.844).
  * Daar start de finale (automatisch, op tijd). De hoogte van .aanbod-hero in globals.css is hierop afgestemd
- * (100svh + 500svh × 0.85 = 525svh; staand 100svh + 400svh × 0.85 = 440svh), zodat het tempo gelijk blijft.
+ * (100svh + 500svh × 0.85 = 525svh). Staande schermen (gsm): 300svh, een korter scrolltraject.
  */
 const SCROLL_EINDE = 0.85;
 
@@ -244,6 +244,8 @@ export function AanbodHero({
 
     let raf = 0;
     let vorige = -1;
+    let bandKlaar = false;
+    const bandBaan = band.querySelector<HTMLElement>(".aanbod-band-baan")!;
 
     function tekenZoom(t: number) {
       const bron = achtergrond();
@@ -259,7 +261,9 @@ export function AanbodHero({
       c.save();
       c.setTransform(sc, 0, 0, sc, x, y);
       c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = "high";
+      // Gsm: de verkleinde versie ligt al dicht bij de getekende grootte, gewoon vloeiend schalen volstaat (geen zware
+      // hoge-kwaliteitsfilter bij elk beeld)
+      c.imageSmoothingQuality = aanraak ? "low" : "high";
       const gepatcht = klaar(patch);
       if (bg) {
         // Enkel het stuk van de foto dat in beeld is, uit de passende verkleinde versie
@@ -332,6 +336,15 @@ export function AanbodHero({
 
       /* — 3. USP-kaarten — */
       zetKaarten(p, w, vh, r.bottom > 0);
+
+      // De band (20 kaarten) al onzichtbaar klaarzetten terwijl de kaarten verschijnen: zo hoeft de gsm ze niet pas
+      // op te bouwen op het moment dat ze in de finale tevoorschijn komen (dat gaf een hapering)
+      const klaarzetten = p > ZOOM_EINDE;
+      if (klaarzetten !== bandKlaar) {
+        bandKlaar = klaarzetten;
+        band.style.opacity = klaarzetten ? "0.001" : "";
+        bandBaan.style.animation = klaarzetten ? "none" : "";
+      }
     }
 
     /** De hero krimpt tot één scherm; de scrollpositie schuift evenveel mee, zodat er niets verspringt */

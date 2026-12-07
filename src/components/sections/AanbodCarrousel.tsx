@@ -31,7 +31,7 @@ const FRAMES = 121;
 const ZIJ = 60; // zijaanzicht
 const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rechts recht van voren, links recht van achteren
 /** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
-const OVERGANG_MS = 1400;
+const OVERGANG_MS = 1100; // ms per dia (was 1400: iets vlotter)
 const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const frameUrl = (slug: string, breedte: number, f: number) =>
@@ -146,8 +146,15 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     diaRefs.current.forEach((el, i) => {
       if (!el) return;
       const o = afstand(i, pos.current);
-      el.style.setProperty("--o", o.toFixed(4));
-      el.style.setProperty("--a", Math.abs(o).toFixed(4));
+      // Enkel op de onderdelen die --o/--a gebruiken (zie "AANBODCARROUSEL" in globals.css), niet op de hele dia: zo
+      // hoeft de browser bij elk beeld niet alles in de dia (o.a. de tekst van de infokaart) opnieuw na te kijken
+      const sleutel = el as HTMLElement & { _delen?: HTMLElement[] };
+      sleutel._delen ??= Array.from(el.querySelectorAll<HTMLElement>(".ac-info, .ac-podium, .ac-teken, .ac-wagen, .ac-schaduw"));
+      const os = o.toFixed(4), as = Math.abs(o).toFixed(4);
+      for (const d of sleutel._delen) {
+        d.style.setProperty("--o", os);
+        d.style.setProperty("--a", as);
+      }
       // Ver buiten beeld (o.a. de sprong in de lus): verbergen
       el.style.visibility = Math.abs(o) > 1.45 ? "hidden" : "";
       renders.current[i].doel = frameVoor(o);

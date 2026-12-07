@@ -12,8 +12,9 @@ import { IconBliksem, IconDiagnose, IconDruppel, IconHart, IconMensen, IconOog, 
  * 1. De USP's (persoonlijk contact eerst, kernwoorden vet) verschijnen niet zomaar: de wagen uit het logo rijdt over
  *    elke tekstregel (op de basislijn van de tekst). Achter de wagen groeien de letters één voor één uit de ondergrond
  *    omhoog. Op het einde van de regel rijdt de wagen naar rechts weg uit beeld en verschijnt hij aan het begin van de
- *    volgende regel / USP. Start zodra de lijst in beeld komt, en opnieuw telkens de sectie uit beeld is geweest of
- *    nadat "Kortom" groot stond. Tussen de USP's staat een lijn in de Cartist-kleuren (daar rijdt de wagen niet op).
+ *    volgende regel / USP. Start zodra de lijst in beeld komt (van boven naar beneden scrollend). Terug naar boven
+ *    scrollen speelt de rit niet opnieuw: pas als je helemaal boven de sectie uit bent geweest en weer naar beneden
+ *    komt. Tussen de USP's staat een lijn in de Cartist-kleuren (daar rijdt de wagen niet op).
  * 2. Verder scrollen: de sectie blijft staan (sticky), de foto's en USP's verdwijnen en de woorden van "Kortom: …"
  *    schuiven en groeien naar een grote opstelling die bijna het hele scherm vult. De twee knoppen (zoals in de hero) groeien mee en blijven eronder.
  *    Zodra het groeien begint, kleurt de tekst letter per letter van zwart naar kobaltblauw, rood, lichtblauw en terug
@@ -100,7 +101,7 @@ export function Samenvatting({
   const knopRef = useRef<HTMLDivElement>(null);
   const autoRef = useRef<HTMLSpanElement>(null);
   /** Brug tussen de rit (1) en het vastzetten (2): de rit opnieuw laten beginnen of tegenhouden */
-  const ritRef = useRef({ reset: () => {}, opnieuw: () => {}, geblokkeerd: false });
+  const ritRef = useRef({ voltooi: () => {} });
 
   // ——— 1. De wagen rijdt de USP's regel per regel tevoorschijn ———
   useEffect(() => {
@@ -203,7 +204,7 @@ export function Samenvatting({
 
     /** De rit van alle USP's (één keer per ronde) */
     const speel = async () => {
-      if (gereden || !lijstInBeeld || ritRef.current.geblokkeerd) return;
+      if (gereden || !lijstInBeeld) return;
       gereden = true;
       const mijn = ronde;
       for (const li of lijst.querySelectorAll<HTMLElement>(":scope > li")) {
@@ -217,9 +218,18 @@ export function Samenvatting({
       gereden = false;
       animaties.splice(0).forEach((a) => a.cancel());
       banen.splice(0).forEach((b) => b.remove());
+      delete sectie.dataset.ritKlaar;
     };
-    ritRef.current.reset = reset;
-    ritRef.current.opnieuw = speel;
+    /** Eindstand: alle USP's staan er (zonder wagens) en de rit speelt niet opnieuw (ook niet terug naar boven) */
+    const voltooi = () => {
+      if (sectie.dataset.ritKlaar !== undefined) return;
+      ronde++;
+      gereden = true;
+      sectie.dataset.ritKlaar = "";
+      animaties.splice(0).forEach((a) => a.cancel());
+      banen.splice(0).forEach((b) => b.remove());
+    };
+    ritRef.current.voltooi = voltooi;
 
     // Start zodra de lijst in beeld komt
     const lijstWaarnemer = new IntersectionObserver(
@@ -230,9 +240,13 @@ export function Samenvatting({
       { threshold: 0.35 },
     );
     lijstWaarnemer.observe(lijst);
-    // Is de sectie helemaal uit beeld, dan begint de rit de volgende keer opnieuw
+    // Enkel van boven naar beneden: de rit begint pas opnieuw als je helemaal boven de sectie uit bent geweest (de
+    // sectie staat dan onder het scherm). Voorbij gescrold naar beneden: de eindstand blijft staan.
     const sectieWaarnemer = new IntersectionObserver((items) => {
-      if (!items.some((i) => i.isIntersecting)) reset();
+      const item = items[items.length - 1];
+      if (!item || item.isIntersecting) return;
+      if (item.boundingClientRect.top > 0) reset();
+      else voltooi();
     });
     sectieWaarnemer.observe(sectie);
     return () => {
@@ -258,7 +272,6 @@ export function Samenvatting({
     const groot = Array.from(maat.querySelectorAll<HTMLElement>(".kortom-woord"));
     let stand = { top: 0, extra: 1, knopDy: 0, groei: KNOP_GROEI, woorden: [] as { dx: number; dy: number; k: number }[] };
     let frame = 0;
-    let wasGroot = false;
     /*
      * Gsm en tablet: de groei omgekeerd. De grote versie (die de site al heeft om de eindposities te meten) is wat je
      * ziet zodra de groei begint: eerst verkleind op de plaats van de kleine zin, daarna groeiend naar haar echte
@@ -350,17 +363,8 @@ export function Samenvatting({
       knopVak.style.transform = p > 0 ? `translateY(${stand.knopDy * e}px) scale(${1 + (stand.groei - 1) * e})` : "";
       // Kleurgolf: loopt vanaf het moment dat "Kortom" begint te groeien
       tekst.classList.toggle("kleur", p > 0);
-      // De USP's zijn weg (Kortom groot): rit terugzetten. Weer helemaal terug: de wagen rijdt opnieuw.
-      const rit = ritRef.current;
-      if (p > 0.55 && !wasGroot) {
-        wasGroot = true;
-        rit.geblokkeerd = true;
-        rit.reset();
-      } else if (p === 0 && wasGroot) {
-        wasGroot = false;
-        rit.geblokkeerd = false;
-        rit.opnieuw();
-      }
+      // "Kortom" begint te groeien: de USP's staan er meteen volledig (de rit speelt niet opnieuw bij terug naar boven)
+      if (p > 0) ritRef.current.voltooi(); // doet niets als de eindstand er al staat
     };
     const plan = () => {
       if (!frame) frame = requestAnimationFrame(teken);
@@ -391,25 +395,6 @@ export function Samenvatting({
     };
   }, []);
 
-  /**
-   * Vaste kleur per letter (gsm): de kleurgolf zoals ze eruitziet op het moment dat ze start (zelfde berekening als
-   * de CSS-animatie kortom-kleur: 4 s, vertraging i × 80 ms − 3 s; zwart → kobalt → rood → lichtblauw → zwart).
-   */
-  const vasteKleur = (i: number) => {
-    const p = (((3 - i * 0.08) % 4) + 4) % 4 / 4;
-    const stops: [number, [number, number, number]][] = [
-      [0, [0, 0, 0]],
-      [0.25, [0x32, 0x4f, 0x9b]],
-      [0.5, [0xe7, 0x3d, 0x23]],
-      [0.75, [0x11, 0x9b, 0xd9]],
-      [1, [0, 0, 0]],
-    ];
-    const j = Math.min(3, Math.floor(p * 4));
-    const t = (p - stops[j][0]) / 0.25;
-    const [a, b] = [stops[j][1], stops[j + 1][1]];
-    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(" ")})`;
-  };
-
   /** De woorden van "Kortom", met losse letters voor de kleurgolf */
   const kortomWoorden = () => {
     let letter = 0;
@@ -420,8 +405,7 @@ export function Samenvatting({
             <span
               key={t}
               className="kortom-letter"
-              data-letter={teken}
-              style={{ "--i": letter, "--vast": vasteKleur(letter++) } as CSSProperties}
+              style={{ "--i": letter++ } as CSSProperties}
             >
               {teken}
             </span>

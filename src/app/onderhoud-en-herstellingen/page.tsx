@@ -66,15 +66,15 @@ export default function OnderhoudPagina() {
         knoppen={[{ label: "Neem contact met ons op", href: "#formulier" }]}
       />
 
-      {/* ——— Veelgestelde vragen ——— */}
-      <FaqSectie items={onderhoudFaq} />
-
       {/* ——— Contact: klembord-formulier ——— */}
       <ContactSectie
         titel="Heb je nog vragen of wens je een afspraak in te plannen?"
         tekst="Laat het ons weten via het formulier of bel ons gerust. Wij antwoorden binnen de 48 uur."
         onderwerp="Onderhoud en herstellingen"
       />
+
+      {/* ——— Veelgestelde vragen: altijd na het formulier, vlak voor de footer (zoals op elke pagina) ——— */}
+      <FaqSectie items={onderhoudFaq} />
     </>
   );
 }

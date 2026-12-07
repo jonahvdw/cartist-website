@@ -22,11 +22,11 @@ function Blok({ blok }: { blok: FaqBlok }) {
  * VEELGESTELDE VRAGEN — accordeon in premium kaarten.
  * - Er staat altijd maximaal één antwoord open: een andere vraag openen sluit de vorige.
  * - Openen en sluiten gebeurt vloeiend (de hoogte groeit mee, zie "FAQ" in globals.css).
- * - De eerste vraag staat open bij het laden. Alle antwoorden staan in de HTML (vindbaar voor zoekmachines).
+ * - Bij het laden staan alle vragen dicht. Alle antwoorden staan in de HTML (vindbaar voor zoekmachines).
  */
 export function Faq({ items }: { items: FaqItem[] }) {
   const id = useId();
-  const [open, setOpen] = useState<number | null>(0);
+  const [open, setOpen] = useState<number | null>(null);
 
   return (
     <div className="space-y-3">
