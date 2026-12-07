@@ -1599,6 +1599,10 @@ main > .alpina-hero.vlak-donker:first-child {
   .alpina-kaart .t-intro { margin-top: 0.4rem; font-size: 0.8125rem; line-height: 1.15rem; }
   .alpina-kaart-knop { margin-top: 0.8rem; transform: scale(0.82); transform-origin: left center; }
 }
+/* Gsm: de kaart iets lager, zodat ze tijdens het draaien de motorkap lichtjes bedekt (zie mobielY in AlpinaHero) */
+@media (max-width: 639px) {
+  .alpina-kaart-plaats { top: 9.25rem; }
+}
 @media (min-width: 640px) and (max-width: 1023px) {
   .alpina-graden { left: 2rem; }
   .alpina-kaart-plaats { right: 2rem; top: 7.5rem; width: 18rem; }
@@ -2953,4 +2957,11 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
     animation: none;
     color: #000;
   }
+}
+
+/* Citroën-embleem: op computers het draaiende 3D-model, op gsm/tablet het stilstaande embleem */
+.citroen-stil { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .citroen-3d { display: none !important; }
+  .citroen-stil { display: block; }
 }

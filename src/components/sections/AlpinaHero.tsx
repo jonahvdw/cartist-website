@@ -25,7 +25,7 @@ import { alpinaCrops } from "@/data/alpina-crops";
  *   naar WebP met scripts/alpina-mobiel.mjs) — showroom en wagen in één beeld;
  * - reeksen: tot 1023 px breed liggend "touch" (192 beelden, licht); daarboven large (4K) of medium,
  *   en small (enkel de even hoeken) bij databesparing — volgens "Cartist-Hero-Responsive";
- * - horizontaal slepen of vegen over de wagen draait hem ook (de pagina scrolt mee); verticaal vegen scrolt gewoon;
+ * - computers: horizontaal slepen over de wagen draait hem ook (de pagina scrolt mee); gsm/tablet: enkel scrollen;
  * - alle hoeken worden als (klein, gecomprimeerd) bestand op de achtergrond binnengehaald zodra de hero in beeld is;
  *   enkel de hoeken rond de huidige stand worden uitgepakt (zie "BEELDEN VAN DE DRAAI"). Tot een hoek klaarstaat,
  *   blijft het vorige beeld staan (de wagen draait altijd mee in de scrollrichting).
@@ -63,9 +63,9 @@ const isMobiel = (r: string) => r.startsWith("mobiel");
 const WERKER = `self.onmessage=async(e)=>{const d=e.data;try{let b;try{b=await createImageBitmap(d.blob,{resizeWidth:d.dw,resizeHeight:d.dh,resizeQuality:"high"})}catch(x){b=await createImageBitmap(d.blob)}if(!d.vervaag&&!d.mob&&b.width===d.dw&&b.height===d.dh){self.postMessage({id:d.id,beeld:b},[b]);return}const c=new OffscreenCanvas(d.dw,d.dh);const l=c.getContext("2d");l.imageSmoothingQuality="high";l.drawImage(b,0,0,d.dw,d.dh);b.close();if(d.vervaag){l.globalCompositeOperation="destination-in";let g=l.createLinearGradient(0,0,d.dw,0);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.06,"#000");g.addColorStop(0.94,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh);g=l.createLinearGradient(0,0,0,d.dh);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.05,"#000");g.addColorStop(0.9,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh)}if(d.mob){const t=Math.ceil(d.dh*0.08),o=Math.floor(d.dh*0.9);let g=l.createLinearGradient(0,0,0,t);g.addColorStop(0,"#0d0d11");g.addColorStop(1,"rgba(13,13,17,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,t);g=l.createLinearGradient(0,d.dh,0,o);g.addColorStop(0,"#0d0d11");g.addColorStop(1,"rgba(13,13,17,0)");l.fillStyle=g;l.fillRect(0,o,d.dw,d.dh-o)}const u=c.transferToImageBitmap();self.postMessage({id:d.id,beeld:u},[u])}catch(x){self.postMessage({id:d.id,fout:true})}};`;
 
 /** Merknamen in de titel die als draaiend embleem getoond worden (de h1 voor Google behoudt de tekst) */
-const MERKLOGO: Record<string, { draai: string; stil: string; gsm: string; klasse: string }> = {
-  bmw: { draai: "/logo/emblemen/BMW-360.svg", stil: "/logo/emblemen/BMW.svg", gsm: "/logo/emblemen/BMW-360-gsm.webp", klasse: "alpina-merklogo-bmw" },
-  mini: { draai: "/logo/emblemen/MINI-360.svg", stil: "/logo/emblemen/MINI.svg", gsm: "/logo/emblemen/MINI-360-gsm.webp", klasse: "alpina-merklogo-mini" },
+const MERKLOGO: Record<string, { draai: string; stil: string; klasse: string }> = {
+  bmw: { draai: "/logo/emblemen/BMW-360.svg", stil: "/logo/emblemen/BMW.svg", klasse: "alpina-merklogo-bmw" },
+  mini: { draai: "/logo/emblemen/MINI-360.svg", stil: "/logo/emblemen/MINI.svg", klasse: "alpina-merklogo-mini" },
 };
 
 export function AlpinaHero({
@@ -391,7 +391,9 @@ export function AlpinaHero({
     let mobielVol = false;
     /** Gsm: verticale plaats van het staande beeld (de wagen tussen de kaart en de titel) */
     const mobielY = (bh: number) => {
-      const overlap = bh * 0.04;
+      // Gsm: de kaart (lager gezet in globals.css) mag de motorkap lichtjes bedekken; de wagen blijft zo goed als op
+      // dezelfde hoogte. Tablet: kleine overlap.
+      const overlap = bh * (doek.clientWidth < 640 ? 0.12 : 0.04);
       const ruimte = plaats!.titelBoven - (plaats!.kaartOnder - overlap);
       return Math.round(plaats!.kaartOnder - overlap + ruimte / 2 - bh * 0.5);
     };
@@ -644,11 +646,17 @@ export function AlpinaHero({
       sleep = null;
       doek.classList.remove("sleept");
     };
-    doek.addEventListener("pointerdown", neer);
-    doek.addEventListener("pointermove", beweeg);
-    doek.addEventListener("pointerup", los);
-    doek.addEventListener("pointercancel", los);
-    doek.addEventListener("lostpointercapture", los);
+    // Gsm/tablet: niet met de vinger te draaien, enkel met het scrollen (geen extra werk bij elke aanraking, en de
+    // pagina scrolt gewoon verder als je over de wagen veegt). Computers: slepen met de muis blijft.
+    const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    if (aanraak) Object.assign(doek.style, { touchAction: "auto", cursor: "default" });
+    else {
+      doek.addEventListener("pointerdown", neer);
+      doek.addEventListener("pointermove", beweeg);
+      doek.addEventListener("pointerup", los);
+      doek.addEventListener("pointercancel", los);
+      doek.addEventListener("lostpointercapture", los);
+    }
 
     window.addEventListener("scroll", plan, { passive: true });
     herschaal();
@@ -726,8 +734,8 @@ export function AlpinaHero({
                     // Draaiend embleem (SVG-animatie); bij "beperk beweging" het stilstaande vooraanzicht
                     <picture key={i} className={cn("alpina-merklogo", merk.klasse)}>
                       <source media="(prefers-reduced-motion: reduce)" srcSet={asset(merk.stil)} />
-                      {/* Gsm/tablet: dezelfde draai als geanimeerde WebP (de SVG-animatie wordt bij elk beeld herberekend) */}
-                      <source media="(hover: none), (pointer: coarse)" srcSet={asset(merk.gsm)} type="image/webp" />
+                      {/* Gsm/tablet: het stilstaande embleem (de draaiende animatie kost op gsm te veel) */}
+                      <source media="(hover: none), (pointer: coarse)" srcSet={asset(merk.stil)} />
                       <img src={asset(merk.draai)} alt="" draggable={false} />
                     </picture>
                   ) : (
