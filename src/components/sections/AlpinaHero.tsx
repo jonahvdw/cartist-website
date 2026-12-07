@@ -32,6 +32,9 @@ import { alpinaCrops } from "@/data/alpina-crops";
  * Bestanden: public/images/wagens/alpina-b3/hero/{large,medium,small,touch}/000.webp …, room.webp, back.webp.
  */
 const FRAMES = 192;
+/** Staande reeks: bovenkant van de open motorkap (vooraanzicht) en onderkant van de wielen, als deel van de beeldhoogte */
+const KAP = 0.35;
+const WIELEN = 0.61;
 const KOLOMMEN = 8;
 const RIJEN = 5;
 const INTRO_DUUR = 1700;
@@ -181,7 +184,7 @@ export function AlpinaHero({
       });
 
     /** Positie van de kaart en de titel (gsm): één keer meten, niet bij elk getekend beeld */
-    let plaats: { kaartOnder: number; titelBoven: number } | null = null;
+    let plaats: { kaartOnder: number; titelBoven: number; gsm: boolean } | null = null;
 
     const maat = () => {
       const r = doek.getBoundingClientRect();
@@ -391,8 +394,9 @@ export function AlpinaHero({
     /** Gsm: het volledige vlak (achtergrond) is getekend; daarna volstaat per stand het beeld zelf */
     let mobielVol = false;
     const bandTekst = (band.firstElementChild as HTMLElement | null) ?? band;
-    /** Gsm: verticale plaats van het staande beeld (de wagen tussen de kaart en de titel) */
+    /** Staand scherm: verticale plaats van het beeld. Gsm: de wagen net boven de titel; tablet: tussen kaart en titel */
     const mobielY = (bh: number) => {
+      if (plaats!.gsm) return Math.round(plaats!.titelBoven - (doek.width / Math.max(1, doek.clientWidth)) * 10 - bh * WIELEN);
       const overlap = bh * 0.04;
       const ruimte = plaats!.titelBoven - (plaats!.kaartOnder - overlap);
       return Math.round(plaats!.kaartOnder - overlap + ruimte / 2 - bh * 0.5);
@@ -428,17 +432,21 @@ export function AlpinaHero({
           // motorkap een klein beetje overlappen. Eén keer gemeten (opnieuw na herschalen).
           const plak = doek.getBoundingClientRect();
           const dpr = w / Math.max(1, plak.width);
-          const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
-          // Gsm: de kaart staat --kaart-zakt lager (globals.css) zodat ze de motorkap lichtjes bedekt; de wagen blijft
-          // op zijn plaats (gerekend vanaf de kaart zonder die verschuiving)
-          const zakt = kaartEl
-            ? (parseFloat(getComputedStyle(kaartEl).getPropertyValue("--kaart-zakt")) || 0) *
-              parseFloat(getComputedStyle(document.documentElement).fontSize)
-            : 0;
+          const kaartEl = sectie.querySelector<HTMLElement>(".alpina-kaart-plaats");
+          const gsm = plak.width < 640;
+          if (kaartEl) kaartEl.style.top = "";
           plaats = {
-            kaartOnder: kaartEl ? (kaartEl.getBoundingClientRect().bottom - zakt - plak.top) * dpr : h * 0.3,
+            kaartOnder: kaartEl ? (kaartEl.getBoundingClientRect().bottom - plak.top) * dpr : h * 0.3,
             titelBoven: (band.getBoundingClientRect().top - plak.top) * dpr,
+            gsm,
           };
+          // Gsm: de wagen staat laag (net boven de titel) en de kaart zakt mee tot ze de motorkap lichtjes bedekt
+          // (nooit hoger dan haar gewone plaats onder de gradenteller)
+          if (gsm && kaartEl) {
+            const motorkap = (mobielY(bh) + bh * KAP) / dpr;
+            const gewoon = parseFloat(getComputedStyle(kaartEl).top) || 0;
+            kaartEl.style.top = `${Math.max(gewoon, motorkap + 14 - kaartEl.offsetHeight).toFixed(1)}px`;
+          }
         }
         ctx.drawImage(beeld, x, mobielY(bh));
         getekend = n;

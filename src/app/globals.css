@@ -1599,10 +1599,7 @@ main > .alpina-hero.vlak-donker:first-child {
   .alpina-kaart .t-intro { margin-top: 0.4rem; font-size: 0.8125rem; line-height: 1.15rem; }
   .alpina-kaart-knop { margin-top: 0.8rem; transform: scale(0.82); transform-origin: left center; }
 }
-/* Gsm: de kaart iets lager, zodat ze tijdens het draaien de motorkap lichtjes bedekt (zie mobielY in AlpinaHero) */
-@media (max-width: 639px) {
-  .alpina-kaart-plaats { --kaart-zakt: 3rem; top: calc(7.25rem + var(--kaart-zakt)); }
-}
+/* Gsm: de kaart zakt mee met de wagen (JavaScript, zie mobielY en KAP in AlpinaHero) */
 @media (min-width: 640px) and (max-width: 1023px) {
   .alpina-graden { left: 2rem; }
   .alpina-kaart-plaats { right: 2rem; top: 7.5rem; width: 18rem; }
