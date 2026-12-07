@@ -186,9 +186,8 @@ export function AlpinaHero({
       const r = doek.getBoundingClientRect();
       // Max. 2× de schermpunten: een iPhone heeft 3×, maar voor deze foto's is dat verschil niet te zien, terwijl het
       // tekenvlak dan 2,25× zo groot was (bij elk beeld van de draai hertekend)
-      // Gsm/tablet: 1,5× (± de helft minder te tekenen per beeld, de draai haalde op gsm maar ± 30 beelden/s)
-      const plafond = window.matchMedia("(hover: none), (pointer: coarse)").matches ? 1.5 : 2;
-      const dpr = Math.min(window.devicePixelRatio || 1, plafond, 4096 / r.width, 4096 / r.height);
+      // Ook op gsm 2× (1,5× was zichtbaar minder scherp): per stand wordt op gsm nu nog maar één beeld overschreven
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, 4096 / r.width, 4096 / r.height);
       const w = Math.max(2, Math.round(r.width * dpr));
       const h = Math.max(2, Math.round(r.height * dpr));
       doek.width = muur.width = w;
