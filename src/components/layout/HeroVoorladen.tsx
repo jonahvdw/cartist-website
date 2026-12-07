@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { navigatie } from "@/content/site";
 import { asset } from "@/lib/utils";
 
 /**
@@ -11,6 +13,17 @@ import { asset } from "@/lib/utils";
  * bij databesparing of een trage verbinding.
  */
 export function HeroVoorladen() {
+  const router = useRouter();
+
+  // De pagina's uit het menu alvast voorbereiden (code en inhoud), zodat wisselen meteen gaat. Op gsm staan de
+  // menulinks in het dichte menu en werden ze anders pas voorbereid wanneer je het menu opent.
+  useEffect(() => {
+    const w = window as Window;
+    const doe = () => navigatie.forEach((item) => router.prefetch(item.href));
+    const id = w.requestIdleCallback ? w.requestIdleCallback(doe, { timeout: 4000 }) : w.setTimeout(doe, 2000);
+    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : w.clearTimeout(id));
+  }, [router]);
+
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const verbinding = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;

@@ -35,6 +35,12 @@ const FRAMES = 192;
 /** Staande reeks: bovenkant van de open motorkap (vooraanzicht) en onderkant van de wielen, als deel van de beeldhoogte */
 const KAP = 0.35;
 const WIELEN = 0.61;
+/**
+ * Staande reeks: enkel deze strook (deel van de beeldhoogte) verschilt van stand tot stand (de wagen, zijn schaduw en
+ * weerspiegelingen: gemeten over alle 192 standen 0,296–0,641). De showroom erboven en eronder is in elke stand
+ * identiek, dus per scrollstap wordt enkel de strook overschreven (± 40 % van het beeld).
+ */
+const STROOK = [0.28, 0.66] as const;
 const KOLOMMEN = 8;
 const RIJEN = 5;
 const INTRO_DUUR = 1700;
@@ -410,7 +416,11 @@ export function AlpinaHero({
       // Gsm (staande reeks): de achtergrond staat er al en de randen zitten in het beeld, dus per stand enkel het
       // (ondoorzichtige) beeld zelf op zijn plaats overschrijven: één bewerking per scrollbeeld i.p.v. vier
       if (mobBeeld && mobielVol && !introBezig && plaats) {
-        ctx.drawImage(mobBeeld, Math.round((w - mobBeeld.width) / 2), mobielY(mobBeeld.height));
+        const bh = mobBeeld.height;
+        const s0 = Math.floor(bh * STROOK[0]);
+        const s1 = Math.ceil(bh * STROOK[1]);
+        const x = Math.round((w - mobBeeld.width) / 2);
+        ctx.drawImage(mobBeeld, 0, s0, mobBeeld.width, s1 - s0, x, mobielY(bh) + s0, mobBeeld.width, s1 - s0);
         getekend = n;
         return;
       }
