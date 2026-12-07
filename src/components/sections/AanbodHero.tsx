@@ -18,7 +18,7 @@ import { IconAttest, IconGlans, IconSchild, IconSleutel, IconWeg } from "@/compo
  *    Op gsm komen de kaarten onder elkaar onder het statement.
  * 3. Finale (automatisch zodra de vijfde kaart staat): het statement verdwijnt, de USP-kaarten vallen als blokken naar
  *    onderen, elk op hun plaats in een rij; daarna zoomt het beeld terug uit naar de BMW en de MINI's en komt de
- *    titel terug. De rij loopt vanzelf van links naar rechts. Tijdens de finale kan je niet verder scrollen.
+ *    titel terug. De rij loopt vanzelf van rechts naar links. Tijdens de finale kan je niet verder scrollen.
  *    De hero krimpt bij de start tot één scherm (de
  *    scrollpositie schuift mee, er verspringt niets) en de animatie speelt niet opnieuw af, tot de pagina herladen wordt.
  *
@@ -514,7 +514,7 @@ export function AanbodHero({
      * 2. de USP-kaarten vallen één voor één als blokken naar onderen, elk op hun plaats in de rij (met een kleine stuit);
      * 3. pas als ze allemaal liggen, zoomt het beeld terug uit naar de BMW en de MINI's en komt de titel terug
      *    (het zinnetje niet);
-     * 4. de rij gaat vanzelf van links naar rechts lopen.
+     * 4. de rij gaat vanzelf van rechts naar links lopen.
      */
     async function startFinale() {
       if (afgerond) return;
@@ -795,7 +795,7 @@ export function AanbodHero({
           })}
         </ul>
 
-        {/* ——— Finale: de USP's als band onderaan, vanzelf van links naar rechts (lijst 4×: vult ook brede schermen) ——— */}
+        {/* ——— Finale: de USP's als band onderaan, vanzelf van rechts naar links (lijst 4×: vult ook brede schermen) ——— */}
         <div className="aanbod-band" aria-hidden="true">
           <div className="aanbod-band-baan">
             {[0, 1, 2, 3].map((reeks) => (

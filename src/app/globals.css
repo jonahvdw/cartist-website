@@ -2410,7 +2410,7 @@ main > .ooh.vlak-donker:first-child {
 }
 
 /* ——— Aanbod-hero: finale en eindstand ———
-   De USP's als band onderaan die vanzelf van links naar rechts loopt (de lijst staat er dubbel in, de band schuift
+   De USP's als band onderaan die vanzelf van rechts naar links loopt (de lijst staat er dubbel in, de band schuift
    telkens één lijst op). In de eindstand (.is-klaar) is de hero één scherm hoog en speelt er niets meer af. */
 .aanbod-band {
   position: absolute;
@@ -2441,9 +2441,19 @@ main > .ooh.vlak-donker:first-child {
   gap: 1rem;
   padding-right: 1rem;
 }
+/* Van rechts naar links (start op de plaats waar de gevallen kaarten liggen: de eerste lijst links) */
 @keyframes aanbod-band {
-  from { transform: translate3d(-25%, 0, 0); }
-  to { transform: translate3d(0, 0, 0); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-25%, 0, 0); }
+}
+/* Gsm/tablet: de titel, het zinnetje, het statement en de gloed veranderen bij elk scrollbeeld van dekking of
+   grootte. Als eigen laag doet de grafische chip dat; anders werd de tekst (met zijn zachte schaduw) bij elk beeld
+   opnieuw getekend. */
+@media (hover: none), (pointer: coarse) {
+  .aanbod-kop,
+  .aanbod-onder,
+  .aanbod-statement,
+  .aanbod-gloed { will-change: transform, opacity; }
 }
 /* Bewegende glazen kaartjes: geen live vervaging van de foto erachter (moest bij elk beeld opnieuw berekend worden);
    een iets dekkender glas houdt ze even leesbaar */
