@@ -366,6 +366,25 @@ export function Samenvatting({
     };
   }, []);
 
+  /**
+   * Vaste kleur per letter (gsm): de kleurgolf zoals ze eruitziet op het moment dat ze start (zelfde berekening als
+   * de CSS-animatie kortom-kleur: 4 s, vertraging i × 80 ms − 3 s; zwart → kobalt → rood → lichtblauw → zwart).
+   */
+  const vasteKleur = (i: number) => {
+    const p = (((3 - i * 0.08) % 4) + 4) % 4 / 4;
+    const stops: [number, [number, number, number]][] = [
+      [0, [0, 0, 0]],
+      [0.25, [0x32, 0x4f, 0x9b]],
+      [0.5, [0xe7, 0x3d, 0x23]],
+      [0.75, [0x11, 0x9b, 0xd9]],
+      [1, [0, 0, 0]],
+    ];
+    const j = Math.min(3, Math.floor(p * 4));
+    const t = (p - stops[j][0]) / 0.25;
+    const [a, b] = [stops[j][1], stops[j + 1][1]];
+    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(" ")})`;
+  };
+
   /** De woorden van "Kortom", met losse letters voor de kleurgolf */
   const kortomWoorden = () => {
     let letter = 0;
@@ -373,7 +392,12 @@ export function Samenvatting({
       <span key={w}>
         <span className="kortom-woord inline-block whitespace-nowrap">
           {Array.from(woord).map((teken, t) => (
-            <span key={t} className="kortom-letter" data-letter={teken} style={{ "--i": letter++ } as CSSProperties}>
+            <span
+              key={t}
+              className="kortom-letter"
+              data-letter={teken}
+              style={{ "--i": letter, "--vast": vasteKleur(letter++) } as CSSProperties}
+            >
               {teken}
             </span>
           ))}

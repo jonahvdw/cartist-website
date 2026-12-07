@@ -2430,9 +2430,10 @@ main > .ooh.vlak-donker:first-child {
 }
 /* In de band houden de kaarten hun eigen breedte (op staande schermen zijn de losse kaarten bijna schermbreed) */
 .aanbod-band .aanbod-usp { width: max-content; }
+/* Gsm/tablet staand: de kaartjes in de band zijn exact de vallende kaarten (zelfde breedte, letter, ruimte en icoon),
+   zodat ze bij het landen niet verkleind worden en de overgang naar de band onzichtbaar is */
 @media (max-width: 1023px) and (orientation: portrait) {
-  .aanbod-band .aanbod-usp { font-size: 0.8125rem; padding: 0.55rem 0.85rem 0.55rem 0.6rem; }
-  .aanbod-band .aanbod-usp-icoon { width: 2rem; height: 2rem; }
+  .aanbod-band .aanbod-usp { width: min(21rem, calc(100vw - 2rem)); font-size: 0.875rem; padding: 0.7rem 0.9rem; }
 }
 
 /* Onderhoudpagina: diensten op het donkerblauw waarin de reviews eindigen (#0a1430); de DDT-sectie eronder
@@ -2902,8 +2903,13 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   .samenvatting-kortom.kleur {
     filter: none;
   }
-  .samenvatting-kortom .kortom-letter {
+  /* Vaste kleuren (de golf loopt op gsm niet door): de grote, groeiende tekst hoeft zo niet bij elk beeld opnieuw
+     getekend te worden. De overgang van zwart naar kleur blijft (zwarte kopie die wegvloeit, hieronder). */
+  .samenvatting-kortom .kortom-letter,
+  .samenvatting-kortom.kleur .kortom-letter {
     position: relative;
+    animation: none;
+    color: var(--vast);
   }
   .samenvatting-kortom .kortom-letter::after {
     content: attr(data-letter);

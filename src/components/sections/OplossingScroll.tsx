@@ -22,12 +22,23 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
   const sectieRef = useRef<HTMLElement>(null);
   const podiumRef = useRef<HTMLDivElement>(null);
   const vakRef = useRef<HTMLDivElement>(null);
+  const fotoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const sectie = sectieRef.current!;
     const podium = podiumRef.current!;
     const vak = vakRef.current!;
+    const fotoVak = fotoRef.current!;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    /*
+     * Gsm en tablet: dezelfde beweging, maar zonder dat de opmaak bij elk scrollbeeld verandert. De foto staat op de
+     * volle grootte van het podium; wat zichtbaar is bepaalt een uitsnede (clip-path) en het in-/uitzoomen een schaal
+     * (transform, door de grafische chip). Voorheen veranderden positie en afmetingen van de foto bij elk beeld: de
+     * browser moest dan telkens de opmaak herberekenen en de hele foto opnieuw schalen (haperen op gsm).
+     */
+    const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    let vorm = { boven: 0, rechts: 0, onder: 0, links: 0, b: 1, h: 1 };
+    const beeld = () => fotoVak.querySelector("img");
     sectie.dataset.scroll = "";
 
     const klem = (v: number) => Math.min(1, Math.max(0, v));
@@ -41,6 +52,7 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       podium.style.setProperty("--vak-rechts", `${p.right - v.right}px`);
       podium.style.setProperty("--vak-onder", `${p.bottom - v.bottom}px`);
       podium.style.setProperty("--vak-links", `${v.left - p.left}px`);
+      vorm = { boven: v.top - p.top, rechts: p.right - v.right, onder: p.bottom - v.bottom, links: v.left - p.left, b: p.width, h: p.height };
     };
 
     const teken = () => {
@@ -51,13 +63,36 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       const verschijn = klem((vh * 0.85 - r.top) / (vh * 0.7));
       // 2. Groeien: tijdens het vastzetten (de sectie is hoger dan het scherm)
       const groei = klem(-r.top / Math.max(1, r.height - vh) / 0.85);
-      podium.style.setProperty("--verschijn", verschijn.toFixed(4));
-      podium.style.setProperty("--groei", groei.toFixed(4));
+      if (aanraak) {
+        // Vak (afgerond) dat van de plaatshouder naar het hele podium groeit; de foto erin schaalt mee
+        const g = 1 - groei;
+        const boven = vorm.boven * g;
+        const rechts = vorm.rechts * g;
+        const onder = vorm.onder * g;
+        const links = vorm.links * g;
+        const b = Math.max(1, vorm.b - links - rechts);
+        const h = Math.max(1, vorm.h - boven - onder);
+        const straal = 24 * g;
+        fotoVak.style.clipPath = `inset(${(boven + (1 - verschijn) * h).toFixed(1)}px ${rechts.toFixed(1)}px ${onder.toFixed(1)}px ${links.toFixed(1)}px round ${straal.toFixed(1)}px)`;
+        const schaal = Math.max(b / vorm.b, h / vorm.h);
+        const img = beeld();
+        if (img)
+          img.style.transform = `translate3d(${(links + b / 2 - vorm.b / 2).toFixed(1)}px, ${(boven + h / 2 - vorm.h / 2).toFixed(1)}px, 0) scale(${schaal.toFixed(4)})`;
+      } else {
+        podium.style.setProperty("--verschijn", verschijn.toFixed(4));
+        podium.style.setProperty("--groei", groei.toFixed(4));
+      }
     };
     const plan = () => {
       if (!frame) frame = requestAnimationFrame(teken);
     };
 
+    if (aanraak) {
+      // Foto vast op de volle grootte van het podium (de CSS-variant met bewegende randen geldt dan niet)
+      Object.assign(fotoVak.style, { top: "0px", right: "0px", bottom: "0px", left: "0px", borderRadius: "0px" });
+      const img = beeld();
+      if (img) img.style.willChange = "transform";
+    }
     meet();
     teken();
     const waarnemer = new ResizeObserver(() => {
@@ -71,6 +106,11 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       window.removeEventListener("scroll", plan);
       cancelAnimationFrame(frame);
       delete sectie.dataset.scroll;
+      if (aanraak) {
+        Object.assign(fotoVak.style, { top: "", right: "", bottom: "", left: "", borderRadius: "", clipPath: "" });
+        const img = beeld();
+        if (img) Object.assign(img.style, { transform: "", willChange: "" });
+      }
     };
   }, []);
 
@@ -88,7 +128,7 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
     <section ref={sectieRef} className="oplossing relative bg-white">
       <div ref={podiumRef} className="oplossing-podium relative overflow-hidden">
         {/* Foto over het hele podium, bijgesneden tot het vak (wordt groter bij het scrollen) */}
-        <div aria-hidden="true" className="oplossing-foto absolute inset-0">
+        <div ref={fotoRef} aria-hidden="true" className="oplossing-foto absolute inset-0">
           {foto}
         </div>
 

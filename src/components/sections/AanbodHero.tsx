@@ -51,14 +51,22 @@ const fase = (p: number, a: number, b: number) => klem((p - a) / (b - a));
 const zacht = (t: number) => t * t * (3 - 2 * t);
 
 /** Camerastand voor zoomvoortgang t op een doek van w×h: [x, y, schaal, achtergrond, opdruk] */
+/** Zoom van de eerste en laatste stand (zie aanbodStanden) en de beginzoom op een staand scherm */
+const Z_MAX = aanbodStanden[aanbodStanden.length - 1][0];
+const MOBIEL_START = 2.0;
+
 function stand(t: number, w: number, h: number) {
   const i = t * LAATSTE;
   const j = Math.floor(i);
   const k = Math.min(j + 1, LAATSTE);
-  const [z, v, bg, fg] = aanbodStanden[j].map((a, n) => a + (aanbodStanden[k][n] - a) * (i - j));
+  const [z0, v, bg, fg] = aanbodStanden[j].map((a, n) => a + (aanbodStanden[k][n] - a) * (i - j));
   const basis = Math.min(w, h * 2.48);
   // Op smalle (staande) schermen komen de wagens eerder dichterbij
   const mob = zacht(klem((1.62 - w / h) / 0.98));
+  // Staand scherm: de camera start (en eindigt, want de eindstand is het beginbeeld) dichter bij de wagen. De zoom
+  // wordt herschaald van [1, max] naar [MOBIEL_START, max]: zelfde eindpunt, nergens achteruit.
+  const zStart = 1 + (MOBIEL_START - 1) * mob;
+  const z = zStart + ((z0 - 1) * (Z_MAX - zStart)) / (Z_MAX - 1);
   const r = (625 * z) / 5440;
   const sc = (basis / 625) * (r + mob * 0.96 * Math.max(0, r - 625 / 5440) * Math.max(0, 0.91 - r));
   return [w / 2 - 2720 * sc, h / 2 - ((419 * basis) / 5440) * v - 1111 * sc, sc, bg, fg] as const;
@@ -126,6 +134,58 @@ export function AanbodHero({
     let soort: "klein" | "groot" = "klein";
     const paden = aanbodOpdruk.map(([kleur, d]) => [kleur, new Path2D(d)] as const);
 
+    /*
+     * De vectoropdruk op de voorruit één keer als beeld klaarzetten (op de scherpte van de sterkste zoom) in plaats van
+     * de paden bij elk scrollbeeld opnieuw te vullen: op gsm was dat bij elk beeld veel rekenwerk.
+     */
+    const tekenOpdruk = (l: CanvasRenderingContext2D) => {
+      const wit = l.createLinearGradient(-153, 0, 317, 0);
+      wit.addColorStop(0, "#f8f8f8");
+      wit.addColorStop(0.7, "#f0f0f0");
+      wit.addColorStop(1, "#f1f1f1");
+      for (const [inkt, pad] of paden) {
+        l.fillStyle = inkt.startsWith("#") ? inkt : wit;
+        l.fill(pad, "evenodd");
+      }
+    };
+    // Afmetingen van de opdruk (één keer gemeten op een kladvlak)
+    const opdrukVak = (() => {
+      const B = 1600, H = 900;
+      const k = document.createElement("canvas");
+      k.width = B;
+      k.height = H;
+      const l = k.getContext("2d", { willReadFrequently: true })!;
+      l.translate(B / 2, H / 2);
+      tekenOpdruk(l);
+      const data = l.getImageData(0, 0, B, H).data;
+      let x0 = B, y0 = H, x1 = 0, y1 = 0;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < B; x++)
+          if (data[(y * B + x) * 4 + 3]) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+      if (x1 < x0) return { x: -B / 2, y: -H / 2, b: B, h: H };
+      return { x: x0 - B / 2 - 4, y: y0 - H / 2 - 4, b: x1 - x0 + 9, h: y1 - y0 + 9 };
+    })();
+    let opdrukCache: { r: number; canvas: HTMLCanvasElement } | null = null;
+    const opdrukBeeld = () => {
+      // Scherpte: de schaal van de sterkste zoom op dit scherm (max. 4×)
+      const r = Math.min(4, Math.max(1, Math.ceil(stand(1, cw, ch)[2] * 4) / 4));
+      if (opdrukCache?.r === r) return opdrukCache.canvas;
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(opdrukVak.b * r);
+      c.height = Math.ceil(opdrukVak.h * r);
+      const l = c.getContext("2d")!;
+      l.scale(r, r);
+      l.translate(-opdrukVak.x, -opdrukVak.y);
+      tekenOpdruk(l);
+      opdrukCache = { r, canvas: c };
+      return c;
+    };
+
     /** Scherpste beeld dat al geladen is */
     function achtergrond() {
       const f = fotos[soort];
@@ -191,14 +251,7 @@ export function AanbodHero({
       if (gepatcht || !bg || bg < 1) {
         c.translate(2720, 1111);
         c.globalAlpha = 0.895 * fg * (gepatcht ? 1 : 1 - bg);
-        const wit = c.createLinearGradient(-153, 0, 317, 0);
-        wit.addColorStop(0, "#f8f8f8");
-        wit.addColorStop(0.7, "#f0f0f0");
-        wit.addColorStop(1, "#f1f1f1");
-        for (const [inkt, pad] of paden) {
-          c.fillStyle = inkt.startsWith("#") ? inkt : wit;
-          c.fill(pad, "evenodd");
-        }
+        c.drawImage(opdrukBeeld(), opdrukVak.x, opdrukVak.y, opdrukVak.b, opdrukVak.h);
       }
       c.restore();
     }
