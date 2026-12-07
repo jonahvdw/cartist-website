@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 /** Pagina's die de bezoeker terugvindt waar hij gebleven was (zolang de pagina niet herladen wordt). */
@@ -52,7 +52,9 @@ export function NaarBoven() {
     };
   }, []);
 
-  useEffect(() => {
+  // useLayoutEffect: de scrollpositie staat juist vóór de effecten van de nieuwe pagina lopen. Anders las bv. de hero
+  // van het aanbod nog de scrollpositie van de vorige pagina (diep naar beneden) en sprong hij naar zijn einde.
+  useLayoutEffect(() => {
     // Enkel "/bedankt/" toegevoegd of weggehaald (formulier verstuurd): blijven staan
     const zonderBedankt = (p: string) => p.replace(/bedankt\/?$/, "");
     const enkelBedankt = zonderBedankt(vorigPad.current) === zonderBedankt(pad);

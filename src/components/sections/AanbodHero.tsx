@@ -489,7 +489,8 @@ export function AanbodHero({
     maat();
     // Al eens afgespeeld (terug via een link of de terugknop): meteen de eindstand
     if (aanbodKlaar) zetEindstand();
-    else teken(true);
+    // Pas één beeld later meten: na een paginawissel zet de site de scrollpositie eerst nog recht (zie NaarBoven)
+    else plan(true);
     window.addEventListener("scroll", opScroll, { passive: true });
     window.addEventListener("resize", opMaat);
     return () => {
