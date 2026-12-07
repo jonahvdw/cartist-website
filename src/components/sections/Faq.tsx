@@ -1,5 +1,8 @@
+"use client";
+
+import { useId, useState } from "react";
 import type { FaqBlok, FaqItem } from "@/content/types";
-import { IconPlus } from "@/components/ui/Icons";
+import { cn } from "@/lib/utils";
 
 function Blok({ blok }: { blok: FaqBlok }) {
   if (blok.type === "kop") return <p className="mt-5 font-[650] text-black">{blok.tekst}</p>;
@@ -12,28 +15,58 @@ function Blok({ blok }: { blok: FaqBlok }) {
       </ul>
     );
   if (blok.type === "noot") return <p className="t-klein mt-4 text-tekst-2">{blok.tekst}</p>;
-  return <p className="mt-2">{blok.tekst}</p>;
+  return <p className="mt-2 first:mt-0">{blok.tekst}</p>;
 }
 
-/** Veelgestelde vragen in accordeonformaat (werkt zonder JavaScript). */
+/**
+ * VEELGESTELDE VRAGEN — accordeon in premium kaarten.
+ * - Er staat altijd maximaal één antwoord open: een andere vraag openen sluit de vorige.
+ * - Openen en sluiten gebeurt vloeiend (de hoogte groeit mee, zie "FAQ" in globals.css).
+ * - De eerste vraag staat open bij het laden. Alle antwoorden staan in de HTML (vindbaar voor zoekmachines).
+ */
 export function Faq({ items }: { items: FaqItem[] }) {
+  const id = useId();
+  const [open, setOpen] = useState<number | null>(0);
+
   return (
-    <div className="border-t border-lijn">
-      {items.map((item, i) => (
-        <details key={item.vraag} className="group border-b border-lijn" open={i === 0}>
-          <summary className="t-h3 flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-5 text-left [&::-webkit-details-marker]:hidden">
-            <span>{item.vraag}</span>
-            <span className="inline-flex size-11 shrink-0 items-center justify-center border border-veldrand transition-colors group-open:border-black group-open:bg-black group-open:text-white">
-              <IconPlus className="size-5 transition-transform duration-300 group-open:rotate-45" />
-            </span>
-          </summary>
-          <div className="t-body max-w-3xl pb-8 text-tekst-2">
-            {item.antwoord.map((blok, j) => (
-              <Blok key={j} blok={blok} />
-            ))}
+    <div className="space-y-3">
+      {items.map((item, i) => {
+        const isOpen = open === i;
+        const knopId = `${id}-v${i}`;
+        const paneelId = `${id}-a${i}`;
+        return (
+          <div key={item.vraag} className={cn("faq-kaart", isOpen && "faq-open")}>
+            <h3>
+              <button
+                id={knopId}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={paneelId}
+                onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full cursor-pointer items-center gap-4 px-5 py-5 text-left sm:gap-6 sm:px-7 sm:py-6"
+              >
+                <span aria-hidden="true" className="faq-nummer">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="t-h3 flex-1 text-balance">{item.vraag}</span>
+                <span aria-hidden="true" className="faq-icoon">
+                  <span className="faq-icoon-lijn" />
+                  <span className="faq-icoon-lijn faq-icoon-lijn-staand" />
+                </span>
+              </button>
+            </h3>
+            <div id={paneelId} role="region" aria-labelledby={knopId} className="faq-paneel" inert={!isOpen}>
+              <div className="overflow-hidden">
+                <div className="t-body max-w-3xl px-5 pb-7 text-tekst-2 sm:pr-7 sm:pl-[4.75rem]">
+                  {item.antwoord.map((blok, j) => (
+                    <Blok key={j} blok={blok} />
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-        </details>
-      ))}
+        );
+      })}
     </div>
   );
 }

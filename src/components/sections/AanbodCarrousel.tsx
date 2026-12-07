@@ -1,0 +1,640 @@
+"use client";
+
+import Link from "next/link";
+import Script from "next/script";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { garantieVan, modelTeken, type Wagen } from "@/data/wagens";
+import { asset, cn, formatKm, formatPrijs } from "@/lib/utils";
+import { Container, Knop } from "@/components/ui/basis";
+
+/**
+ * AANBODCARROUSEL — de wagens uit ons aanbod onder de hero (naar de tweede screenrecording in /inspiratie).
+ *
+ * - Elke dia: tekst linksboven, het model ("118i", "330e", "i3") groot achter de wagen, de wagen op een papierwit vlak.
+ * - In het midden staat de wagen in zijaanzicht (neus naar links). Tijdens het schuiven draait hij echt mee via de
+ *   3D-draairender: de inkomende wagen (rechts) toont schuin zijn neus, de vertrekkende (links) zijn achterkant.
+ * - Slepen (muis of vinger), pijltjestoetsen of de streepjes onderaan. Draait ook vanzelf door zolang niemand hem gebruikt.
+ * - Oneindige lus vanaf 3 wagens.
+ *
+ * Frames: 121 per wagen, stappen van 1,5° (000 = vooraanzicht, 060 = zijaanzicht, 120 = achteraanzicht). Meteen laden:
+ * het startbeeld en de rustposities (scherp) én een snelle laag (elk 3e frame, 480 px), zodat slepen vanaf het begin
+ * vloeiend is; de overige scherpe frames volgen meteen daarna (zie "Frames laden").
+ * Ontbreekt een frame nog, dan tekent de carrousel het dichtstbijzijnde frame dat al binnen is.
+ *
+ * De positie is één getal (`pos`, in dia's). Per dia zet JavaScript `--o` (afstand tot het midden) en `--a` (absolute
+ * waarde); alle beweging rekent CSS daaruit (zie "AANBODCARROUSEL" in globals.css). Zo hertekent React niet per frame.
+ */
+const AUTO_MS = 5000;
+
+const FRAMES = 121;
+const ZIJ = 60; // zijaanzicht
+const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rechts recht van voren, links recht van achteren
+/** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
+const OVERGANG_MS = 1400;
+const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+const frameUrl = (slug: string, breedte: number, f: number) =>
+  asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp`);
+
+/**
+ * Welk frame hoort bij afstand o tot het midden: rechts (o > 0) de neus, links (o < 0) de achterkant.
+ * Altijd één volledig frame (nooit twee door elkaar: dat gaf spookbeelden en geflikker).
+ */
+const frameVoor = (o: number) => Math.max(0, Math.min(FRAMES - 1, Math.round(ZIJ - o * FRAMES_PER_DIA)));
+
+type Beeld = ImageBitmap | HTMLImageElement;
+type Render = {
+  canvas: HTMLCanvasElement | null;
+  /** Scherpe frames (1200 of 720 px), alle 121 */
+  frames: (Beeld | null)[];
+  /** Snelle laag (480 px), elk 3e frame: meteen geladen, zodat slepen vanaf het begin vloeiend is */
+  snel: (Beeld | null)[];
+  doel: number;
+  /** Wat er nu op het canvas staat, bv. "m60" (scherp frame 60) of "s63" (snel frame 63) */
+  getekend: string;
+};
+
+const SNELLE_STAP = 3;
+
+export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
+  const n = wagens.length;
+  const lus = n >= 3;
+
+  const buhneRef = useRef<HTMLDivElement>(null);
+  const sectieRef = useRef<HTMLElement>(null);
+  const diaRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const sleepRef = useRef<HTMLDivElement>(null);
+  const renders = useRef<Render[]>(wagens.map(() => ({ canvas: null, frames: [], snel: [], doel: ZIJ, getekend: "" })));
+  /** Het startbeeld per wagen (zonder JavaScript, en tot het canvas getekend is) */
+  const terugvallen = useRef<(HTMLImageElement | null)[]>([]);
+
+  const pos = useRef(0);
+  const doel = useRef(0);
+  const frame = useRef(0);
+  const vorige = useRef(0);
+  const sleep = useRef<{ id: number; x: number; start: number; stap: number; v: number; t: number; lx: number; bewogen: boolean } | null>(null);
+  /** Waar de vinger/muis de carrousel wil hebben; de weergave volgt dit per schermframe (licht gedempt) */
+  const sleepDoel = useRef(0);
+  const zojuistGesleept = useRef(false);
+  /** Lopende overgang (niet bij slepen): van → naar over duur ms */
+  const overgang = useRef<{ van: number; naar: number; start: number; duur: number } | null>(null);
+  const rustig = useRef(false);
+  const pauze = useRef({ hover: false, focus: false, zichtbaar: false });
+  /** Tijdstip van de laatste wissel (automatisch of handmatig): het doordraaien telt vanaf daar */
+  const laatsteWissel = useRef(0);
+
+  const [actief, setActief] = useState(0);
+  const [bezig, setBezig] = useState(false);
+
+  /** Afstand van dia i tot het midden, in dia's (met lus: tussen −n/2 en n/2) */
+  const afstand = useCallback(
+    (i: number, p: number) => {
+      const d = i - p;
+      return lus ? ((((d + n / 2) % n) + n) % n) - n / 2 : d;
+    },
+    [lus, n],
+  );
+
+  /**
+   * Tekent voor dia i het gevraagde frame. Voorkeur: het scherpe frame; is dat er nog niet, dan het frame (scherp of
+   * uit de snelle laag) dat het dichtst bij de gevraagde stand ligt. Zo draait de wagen vanaf het begin vloeiend.
+   */
+  const tekenFrame = useCallback((i: number) => {
+    const r = renders.current[i];
+    const ctx = r?.canvas?.getContext("2d");
+    if (!r || !r.canvas || !ctx) return;
+    const dichtste = (lijst: (Beeld | null)[]) => {
+      for (let d = 0; d < FRAMES; d++) {
+        if (lijst[r.doel - d]) return r.doel - d;
+        if (lijst[r.doel + d]) return r.doel + d;
+      }
+      return -1;
+    };
+    const m = dichtste(r.frames);
+    const sn = dichtste(r.snel);
+    let sleutel = "";
+    let beeld: Beeld | null = null;
+    if (m >= 0 && (sn < 0 || Math.abs(m - r.doel) <= Math.abs(sn - r.doel))) {
+      sleutel = `m${m}`;
+      beeld = r.frames[m];
+    } else if (sn >= 0) {
+      sleutel = `s${sn}`;
+      beeld = r.snel[sn];
+    }
+    if (!beeld || sleutel === r.getekend) return;
+    const { width: w, height: h } = r.canvas;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(beeld, 0, 0, w, h);
+    r.getekend = sleutel;
+    r.canvas.dataset.klaar = "";
+  }, []);
+
+  const tekenen = useCallback(() => {
+    diaRefs.current.forEach((el, i) => {
+      if (!el) return;
+      const o = afstand(i, pos.current);
+      el.style.setProperty("--o", o.toFixed(4));
+      el.style.setProperty("--a", Math.abs(o).toFixed(4));
+      // Ver buiten beeld (o.a. de sprong in de lus): verbergen
+      el.style.visibility = Math.abs(o) > 1.45 ? "hidden" : "";
+      renders.current[i].doel = frameVoor(o);
+      tekenFrame(i);
+    });
+    const nu = (((Math.round(pos.current) % n) + n) % n) || 0;
+    setActief((a) => (a === nu ? a : nu));
+  }, [afstand, n, tekenFrame]);
+
+  const lopen = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    vorige.current = performance.now();
+    const tik = (t: number) => {
+      const dt = Math.min(64, t - vorige.current);
+      vorige.current = t;
+      const og = overgang.current;
+      if (sleep.current) {
+        overgang.current = null;
+        // Per schermframe naar de vinger toe: gelijkmatig, ook als muisgebeurtenissen onregelmatig binnenkomen
+        const verschil = sleepDoel.current - pos.current;
+        pos.current = Math.abs(verschil) < 0.0005 ? sleepDoel.current : pos.current + verschil * (1 - Math.exp(-dt / 40));
+      } else if (og && !rustig.current) {
+        const k = Math.min(1, (t - og.start) / og.duur);
+        pos.current = k >= 1 ? og.naar : og.van + (og.naar - og.van) * zacht(k);
+        if (k >= 1) overgang.current = null;
+      } else {
+        // Na het loslaten: uitbollen naar de dichtste dia
+        const verschil = doel.current - pos.current;
+        if (rustig.current || Math.abs(verschil) < 0.0008) pos.current = doel.current;
+        else pos.current += verschil * (1 - Math.exp(-dt / 220));
+      }
+      tekenen();
+      if (sleep.current || pos.current !== doel.current) frame.current = requestAnimationFrame(tik);
+    };
+    frame.current = requestAnimationFrame(tik);
+  }, [tekenen]);
+
+  /** Naar dia `nieuw`. Standaard met een vaste, zachte overgang; na slepen (`uitbollen`) volgt hij de vinger verder. */
+  const gaNaar = useCallback(
+    (nieuw: number, uitbollen = false) => {
+      doel.current = lus ? nieuw : Math.max(0, Math.min(n - 1, nieuw));
+      laatsteWissel.current = performance.now();
+      const afstandDias = Math.abs(doel.current - pos.current);
+      overgang.current =
+        uitbollen || afstandDias < 0.001
+          ? null
+          : { van: pos.current, naar: doel.current, start: performance.now(), duur: Math.min(2200, OVERGANG_MS * Math.max(0.5, afstandDias)) };
+      lopen();
+    },
+    [lopen, lus, n],
+  );
+
+  /** Naar dia i via de kortste weg (ook door de lus) */
+  const toon = (i: number) => gaNaar(doel.current + afstand(i, doel.current));
+
+  // Beperk beweging + eerste tekening
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const bij = () => (rustig.current = mq.matches);
+    bij();
+    mq.addEventListener("change", bij);
+    tekenen();
+    return () => {
+      mq.removeEventListener("change", bij);
+      cancelAnimationFrame(frame.current);
+    };
+  }, [tekenen]);
+
+  /*
+   * Frames laden, zodat elke wagen meteen klopt:
+   * 1. Zodra de pagina geladen is (ook vóór de carrousel in beeld is): per wagen het frame van zijn startpositie, en
+   *    daarna voor alle wagens de drie rustposities — recht van voren (000, rechts), zijaanzicht (060, midden), recht van
+   *    achteren (120, links). Zo staat elke wagen bij het laden én na elke overgang meteen juist.
+   *    Daarna de snelle laag: elk 3e frame op 480 px, zodat slepen meteen vloeiend is.
+   * 2. Zodra de carrousel in de buurt komt: de rest van de scherpe frames, eerst grof en dan steeds fijner.
+   * De breedte (1200 of 720) volgt het startbeeld dat de browser al koos, zodat die beelden uit de cache komen.
+   */
+  useEffect(() => {
+    const sectie = sectieRef.current;
+    if (!sectie || n === 0) return;
+    let gestopt = false;
+    const gekozen = terugvallen.current.find(Boolean)?.currentSrc ?? "";
+    const canvas0 = renders.current[0].canvas;
+    const breedte = gekozen.includes("/720/")
+      ? 720
+      : gekozen.includes("/1200/")
+        ? 1200
+        : (canvas0?.clientWidth || sectie.clientWidth) * Math.min(2, window.devicePixelRatio || 1) > 900
+          ? 1200
+          : 720;
+    // Canvasformaat instellen. Let op: een canvas van formaat veranderen maakt het leeg; daarom meteen opnieuw tekenen
+    // met wat al geladen is (anders bleef de wagen onzichtbaar tot je de carrousel aanraakte, bv. wanneer deze code
+    // een tweede keer draait).
+    renders.current.forEach((r, i) => {
+      if (!r.canvas) return;
+      const hoogte = Math.round((breedte * 600) / 1600);
+      if (r.canvas.width !== breedte || r.canvas.height !== hoogte) {
+        r.canvas.width = breedte;
+        r.canvas.height = hoogte;
+        r.getekend = "";
+        delete r.canvas.dataset.klaar;
+      }
+      tekenFrame(i);
+    });
+
+    const laad = (i: number, f: number, snel = false) =>
+      new Promise<void>((klaar) => {
+        const lijst = snel ? renders.current[i].snel : renders.current[i].frames;
+        if (gestopt) return klaar();
+        if (lijst[f]) {
+          tekenFrame(i);
+          return klaar();
+        }
+        const img = new Image();
+        img.decoding = "async";
+        img.src = frameUrl(wagens[i].slug, snel ? 480 : breedte, f);
+        img
+          .decode()
+          // ImageBitmap: blijft gedecodeerd klaarstaan, zodat tekenen tijdens het slepen nooit wacht
+          .then(() => ("createImageBitmap" in window ? createImageBitmap(img).catch(() => img) : img))
+          .then((beeld) => {
+            if (gestopt) return;
+            lijst[f] = beeld;
+            tekenFrame(i);
+          })
+          .catch(() => {})
+          .finally(klaar);
+      });
+
+    const werkers = (rij: [number, number][], aantal: number, snel = false) =>
+      Promise.all(
+        Array.from({ length: aantal }, async () => {
+          while (!gestopt && rij.length) {
+            const [i, f] = rij.shift()!;
+            await laad(i, f, snel);
+          }
+        }),
+      );
+
+    // Snelle laag: elk 3e frame van elke wagen (480 px), meteen en tegelijk met de startframes
+    const snelleRij: [number, number][] = [];
+    for (let f = 0; f < FRAMES; f += SNELLE_STAP) wagens.forEach((_, i) => snelleRij.push([i, f]));
+
+    // 1. Startframes en rustposities
+    const eerst: [number, number][] = [];
+    const gepland = new Set<string>();
+    const plan = (i: number, f: number) => {
+      const k = `${i}|${f}`;
+      if (gepland.has(k)) return;
+      gepland.add(k);
+      eerst.push([i, f]);
+    };
+    wagens.forEach((_, i) => plan(i, renders.current[i].doel));
+    for (const f of [ZIJ, 0, FRAMES - 1]) wagens.forEach((_, i) => plan(i, f));
+
+    // 2. De rest van de scherpe frames, grof naar fijn — meteen na de startframes
+    const rest: [number, number][] = [];
+    for (const stap of [8, 4, 2, 1])
+      for (let f = 0; f < FRAMES; f += stap)
+        wagens.forEach((_, i) => {
+          const k = `${i}|${f}`;
+          if (gepland.has(k)) return;
+          gepland.add(k);
+          rest.push([i, f]);
+        });
+
+    // Volgorde (de hero bovenaan gaat altijd voor):
+    // a. pas wanneer de pagina zelf geladen is: de startframes en rustposities, daarna de snelle laag;
+    // b. de volledige scherpe reeks (± 500 beelden) pas wanneer de carrousel in de buurt komt (een half scherm
+    //    vooraf), zodat wie nooit tot hier scrolt die ook niet binnenhaalt.
+    const naLaden = new Promise<void>((klaar) => {
+      if (document.readyState === "complete") return klaar();
+      window.addEventListener("load", () => klaar(), { once: true });
+    });
+    let waarnemer: IntersectionObserver | null = null;
+    const inDeBuurt = new Promise<void>((klaar) => {
+      waarnemer = new IntersectionObserver(
+        ([e]) => {
+          if (!e.isIntersecting) return;
+          waarnemer?.disconnect();
+          klaar();
+        },
+        { rootMargin: "50% 0px" },
+      );
+      waarnemer.observe(sectie);
+    });
+    naLaden
+      .then(() => werkers(eerst, 4))
+      .then(() => werkers(snelleRij, 6, true));
+    Promise.all([naLaden, inDeBuurt]).then(() => werkers(rest, 6));
+
+    return () => {
+      gestopt = true;
+      (waarnemer as IntersectionObserver | null)?.disconnect();
+    };
+  }, [n, tekenFrame, wagens]);
+
+  // Vanzelf doordraaien: altijd (ook met de muis erboven), AUTO_MS na de laatste wissel. Enkel niet tijdens het slepen,
+  // als de sectie niet in beeld is, het tabblad verborgen is of bij "beperk beweging".
+  useEffect(() => {
+    if (n < 2) return;
+    const sectie = sectieRef.current;
+    if (!sectie) return;
+    const waarnemer = new IntersectionObserver(([e]) => (pauze.current.zichtbaar = e.isIntersecting), { threshold: 0.25 });
+    waarnemer.observe(sectie);
+    laatsteWissel.current = performance.now();
+    const klok = window.setInterval(() => {
+      const p = pauze.current;
+      if (sleep.current) laatsteWissel.current = performance.now();
+      if (!p.zichtbaar || sleep.current || rustig.current || document.hidden) return;
+      if (performance.now() - laatsteWissel.current < AUTO_MS) return;
+      if (!lus && Math.round(doel.current) >= n - 1) gaNaar(0);
+      else gaNaar(Math.round(doel.current) + 1);
+    }, 250);
+    return () => {
+      waarnemer.disconnect();
+      window.clearInterval(klok);
+    };
+  }, [gaNaar, lus, n]);
+
+  // ——— Slepen ———
+  const interactief = (doelEl: EventTarget | null) => !!(doelEl as HTMLElement | null)?.closest("a, button, .ac-infokaart");
+
+  const neer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (n < 2 || e.button !== 0 || interactief(e.target)) return;
+    const buhne = buhneRef.current!;
+    const stap = parseFloat(getComputedStyle(buhne).getPropertyValue("--stap")) * buhne.clientWidth || buhne.clientWidth;
+    sleep.current = { id: e.pointerId, x: e.clientX, start: pos.current, stap, v: 0, t: performance.now(), lx: e.clientX, bewogen: false };
+    sleepDoel.current = pos.current;
+    try {
+      buhne.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointer al weg (bv. heel korte tik): slepen werkt ook zonder capture
+    }
+    setBezig(true);
+    lopen();
+  };
+
+  const beweeg = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Sleep-bolletje volgt de muis
+    const bol = sleepRef.current;
+    if (bol && e.pointerType === "mouse") {
+      const r = buhneRef.current!.getBoundingClientRect();
+      bol.style.translate = `${e.clientX - r.left}px ${e.clientY - r.top}px`;
+      bol.dataset.zichtbaar = interactief(e.target) ? "nee" : "ja";
+    }
+    const s = sleep.current;
+    if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x;
+    if (Math.abs(dx) > 6) s.bewogen = true;
+    let p = s.start - dx / s.stap;
+    if (!lus) {
+      // Elastisch voorbij het begin of einde
+      if (p < 0) p = p / 3;
+      if (p > n - 1) p = n - 1 + (p - (n - 1)) / 3;
+    }
+    sleepDoel.current = p;
+    const t = performance.now();
+    const dt = t - s.t;
+    if (dt > 0) s.v = 0.8 * (-(e.clientX - s.lx) / s.stap / dt) + 0.2 * s.v;
+    s.t = t;
+    s.lx = e.clientX;
+  };
+
+  const los = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = sleep.current;
+    if (!s || s.id !== e.pointerId) return;
+    sleep.current = null;
+    setBezig(false);
+    zojuistGesleept.current = s.bewogen;
+    // Een vlugge veeg gaat één dia verder, ook als je niet over de helft sleepte
+    const geworpen = sleepDoel.current + Math.max(-0.6, Math.min(0.6, s.v * 220));
+    gaNaar(Math.max(s.start - 1, Math.min(s.start + 1, Math.round(geworpen))), true);
+  };
+
+  if (n === 0) return null;
+
+  return (
+    <section
+      ref={sectieRef}
+      aria-roledescription="carrousel"
+      aria-label="Ons aanbod"
+      className="aanbod-carrousel relative isolate overflow-hidden bg-papier text-black"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        gaNaar(Math.round(doel.current) + (e.key === "ArrowRight" ? 1 : -1));
+      }}
+      onFocus={() => (pauze.current.focus = true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) pauze.current.focus = false;
+      }}
+    >
+      <div
+        ref={buhneRef}
+        className={cn("ac-buhne relative", n > 1 && "ac-sleepbaar", bezig && "ac-bezig")}
+        onPointerDown={neer}
+        onPointerMove={beweeg}
+        onPointerUp={los}
+        onPointerCancel={los}
+        onPointerEnter={() => (pauze.current.hover = true)}
+        onPointerLeave={() => {
+          pauze.current.hover = false;
+          if (sleepRef.current) sleepRef.current.dataset.zichtbaar = "nee";
+        }}
+        onClickCapture={(e) => {
+          // Een sleepbeweging die op een link eindigt, opent die link niet
+          if (zojuistGesleept.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            zojuistGesleept.current = false;
+          }
+        }}
+      >
+        {wagens.map((w, i) => {
+          const o0 = afstand(i, 0);
+          const naam = `${w.merk} ${w.uitvoering}`;
+          return (
+            <div
+              key={w.slug}
+              ref={(el) => {
+                diaRefs.current[i] = el;
+              }}
+              role="group"
+              aria-roledescription="dia"
+              aria-label={`${i + 1} van ${n}: ${naam}`}
+              aria-hidden={i !== actief || undefined}
+              {...(i !== actief ? { inert: true } : {})}
+              className="ac-dia"
+              style={{ "--o": o0, "--a": Math.abs(o0), visibility: Math.abs(o0) > 1.45 ? "hidden" : undefined } as CSSProperties}
+            >
+              {/* Infokaart links van de wagen (desktop): vervaagt en schuift licht mee tijdens het doorschuiven */}
+              <Container className="ac-info pointer-events-none absolute inset-x-0 bottom-[15%] hidden lg:block">
+                <InfoKaart wagen={w} className="pointer-events-auto w-[19rem]" />
+              </Container>
+
+              {/* Podium: model + wagen, schuiven samen */}
+              <div className="ac-podium" aria-hidden="true">
+                <p className="ac-teken">{modelTeken(w)}</p>
+                <div className="ac-wagen">
+                  <div className="ac-schaduw" />
+                  {/* Startbeeld in de juiste stand (zonder JavaScript, of tot het canvas getekend is): meteen laden */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    ref={(el) => {
+                      terugvallen.current[i] = el;
+                    }}
+                    src={frameUrl(w.slug, 1200, frameVoor(o0))}
+                    srcSet={`${frameUrl(w.slug, 720, frameVoor(o0))} 720w, ${frameUrl(w.slug, 1200, frameVoor(o0))} 1200w`}
+                    sizes="(min-width: 1024px) min(54vw, 58rem), 100vw"
+                    alt=""
+                    width={1200}
+                    height={450}
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className="ac-terugval"
+                  />
+                  <canvas
+                    ref={(el) => {
+                      renders.current[i].canvas = el;
+                    }}
+                    className="ac-canvas"
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Kop van de sectie (blijft staan) + bediening */}
+        <Container className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-10 text-center lg:pt-14">
+          <p className="t-bovenlabel text-link">Tweedehandswagens in de spotlight</p>
+          <h2 className="t-h2 mt-3">Ons aanbod</h2>
+        </Container>
+
+        {n > 1 && (
+          <Container className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-6 pb-6 lg:pb-10">
+            <div className="flex items-center gap-1">
+              {wagens.map((w, i) => (
+                <button
+                  key={w.slug}
+                  type="button"
+                  onClick={() => toon(i)}
+                  aria-label={`Toon ${w.merk} ${w.uitvoering}`}
+                  aria-current={i === actief || undefined}
+                  className="group/streep flex h-11 w-10 cursor-pointer items-center"
+                >
+                  <span
+                    className={cn(
+                      "block h-0.5 w-full transition-colors duration-300",
+                      i === actief ? "bg-vermiljoen" : "bg-black/20 group-hover/streep:bg-black/50",
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+            <Link
+              href="/aanbod/"
+              className="group/sec t-klein inline-flex min-h-11 items-center gap-1.5 font-[650]"
+            >
+              <span className="underline decoration-1 underline-offset-4 group-hover/sec:decoration-2">Volledig aanbod</span>
+              <span aria-hidden="true" className="inline-block no-underline transition-transform duration-150 group-hover/sec:translate-x-[3px]">
+                →
+              </span>
+            </Link>
+          </Container>
+        )}
+
+        {/* "Sleep"-bolletje dat de muis volgt (enkel bij een muis) */}
+        {n > 1 && (
+          <div ref={sleepRef} aria-hidden="true" className="ac-sleep" data-zichtbaar="nee">
+            <span>Sleep</span>
+          </div>
+        )}
+      </div>
+
+      {/* Gsm en tablet: de infokaart van de getoonde wagen onder de wagen */}
+      <Container className="pb-10 lg:hidden">
+        <InfoKaart wagen={wagens[actief]} />
+      </Container>
+    </section>
+  );
+}
+
+/**
+ * INFOKAART — de belangrijkste gegevens van de wagen, in lichtblauw (cyaan) met een premium, doorschijnend vlak.
+ * Vaste rijen, zodat elke kaart er hetzelfde uitziet. Wat nog niet gekend is in src/data/wagens.ts staat er als
+ * "Op aanvraag". Garantie: enkel de duur, standaard 12 maanden (zie garantieVan in src/data/wagens.ts).
+ * Elke kaart heeft dezelfde rijen en elke waarde staat op één regel, zodat alle kaarten even groot zijn.
+ */
+function InfoKaart({ wagen, className }: { wagen: Wagen; className?: string }) {
+  const onbekend = "Op aanvraag";
+  const rijen = [
+    { label: "Kilometerstand", waarde: wagen.kilometerstand !== undefined ? `${formatKm(wagen.kilometerstand)} km` : onbekend },
+    { label: "Eerste inschrijving", waarde: wagen.eersteInschrijving ?? (wagen.bouwjaar ? String(wagen.bouwjaar) : onbekend) },
+    // Batterij (elektrisch) bij de brandstof, zodat elke kaart dezelfde rijen heeft en even groot is
+    {
+      label: "Brandstof",
+      waarde: wagen.brandstof
+        ? [wagen.brandstof, wagen.batterij?.replace(/\s*\(.*\)$/, "")].filter(Boolean).join(" · ")
+        : onbekend,
+    },
+    { label: "Transmissie", waarde: wagen.transmissie ?? onbekend },
+    { label: "Opties", waarde: wagen.opties.length > 0 ? `${wagen.opties.length} ${wagen.opties.length === 1 ? "optie" : "opties"}` : onbekend },
+    { label: "Garantie", waarde: garantieVan(wagen) },
+  ];
+  const embleem = merkEmbleem(wagen.merk);
+  return (
+    <div className={cn("ac-infokaart rounded-2xl p-5 text-black", className)}>
+      {/* Titel: embleem + merk en model */}
+      <div className="flex items-center gap-3">
+        {embleem?.soort === "svg" && (
+          // Draaiend embleem (zelfde SVG-animatie als in de hero van onderhoud & herstellingen);
+          // bij "beperk beweging" het stilstaande vooraanzicht
+          <picture className="size-9 shrink-0">
+            <source media="(prefers-reduced-motion: reduce)" srcSet={embleem.stil} />
+            <img src={embleem.draai} alt="" width={36} height={36} loading="lazy" decoding="async" draggable={false} className="block size-full" />
+          </picture>
+        )}
+        {embleem?.soort === "3d" && (
+          // Citroën: draaiend 3D-embleem in chroom (web component, laadt het model pas wanneer het in beeld komt;
+          // zonder WebGL of bij "beperk beweging" een stilstaand beeld)
+          <span className="inline-flex size-9 shrink-0" aria-hidden="true">
+            <Script src={asset("/logo/emblemen/citroen/citroen.js")} strategy="lazyOnload" />
+            <cartist-citroen style={{ width: "100%" }} />
+          </span>
+        )}
+        <h3
+          title={`${wagen.merk} ${wagen.uitvoering}`}
+          className="min-w-0 truncate font-display text-[1.375rem] leading-tight font-[650] tracking-[-0.015em]"
+        >
+          {wagen.merk} {wagen.korteUitvoering ?? wagen.uitvoering}
+        </h3>
+      </div>
+      {wagen.prijs !== undefined && <p className="t-prijs mt-2">{formatPrijs(wagen.prijs)}</p>}
+
+      <dl className="mt-3 grid sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-1">
+        {rijen.map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-4 border-b border-white/70 py-1.5">
+            <dt className="t-klein shrink-0 text-tekst-2">{r.label}</dt>
+            {/* Altijd één regel: elke kaart even groot */}
+            <dd className={cn("t-klein truncate text-right font-[650]", r.waarde === onbekend && "font-normal text-tekst-2 italic")}>{r.waarde}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <Knop href={`/aanbod/${wagen.slug}/`} className="mt-4" klein>
+        Bekijk deze wagen
+      </Knop>
+    </div>
+  );
+}
+
+/** Embleem van het merk naast de titel van de wagen (enkel waar we een logo van hebben) */
+function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string } | { soort: "3d" } | undefined {
+  const m = merk.toUpperCase();
+  if (m === "BMW") return { soort: "svg", draai: asset("/logo/emblemen/BMW-360.svg"), stil: asset("/logo/emblemen/BMW.svg") };
+  if (m === "CITROËN" || m === "CITROEN") return { soort: "3d" };
+  return undefined;
+}

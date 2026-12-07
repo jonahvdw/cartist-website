@@ -7,15 +7,35 @@ import type { FaqItem } from "./types";
 export const homeHero = {
   label: "Garage & Autohandel gespecialiseerd in BMW & Mini",
   titel: "Jouw persoonlijke (C-)Artist.",
-  intro: [
-    "(Aan-)gedreven door passie, met de techniek van vandaag en de service van vroeger.",
-    "Zo geniet jij zonder zorgen van elke kilometer:",
-  ],
+  intro: ["(Aan-)gedreven door passie, met de techniek van vandaag en de service van vroeger."],
   slogan: "Vol goesting vertrekken. Vol vertrouwen toekomen.",
   knoppen: [
     { label: "Aanbod tweedehands auto’s", href: "/aanbod/" },
     { label: "Onderhoud en herstellingen", href: "/onderhoud-en-herstellingen/" },
   ],
+  antwoordtermijn: "Wij antwoorden binnen de 48 uur.",
+};
+
+/**
+ * Fotokaart rechts in de hero (naar "inspiratie/Screenshot 2026-12-03 at 10.53.56.png").
+ * De foto is van Alexander Van Boekholdt, aangepast voor de hero (zonder nummerplaat en watermerk) — zie public/images/FOTO-BRONNEN.md.
+ */
+export const homeHeroFoto = {
+  alt: "Zwarte BMW 3 Reeks Touring Alpina met Cartist-sticker op een bochtige bosweg, met Steven en Isolde aan boord",
+  /** Cijfers uit de copy: rechtsboven op de foto, tellen op van 0 */
+  cijfers: [
+    { icoon: "klok", tot: 30, decimalen: 0, achter: "+", label: "jaar ervaring" },
+    { icoon: "weg", tot: 1350, decimalen: 0, achter: "+", label: "mensen terug op weg geholpen" },
+    { icoon: "ster", tot: 4.9, decimalen: 1, achter: "/5", labelGetal: 145, label: "Google Reviews" },
+  ] as {
+    icoon: "klok" | "weg" | "ster";
+    tot: number;
+    decimalen: number;
+    achter: string;
+    /** Getal vóór het label dat mee optelt (bv. 145 → "145 Google Reviews") */
+    labelGetal?: number;
+    label: string;
+  }[],
 };
 
 export const homePijnpunt = {
@@ -45,23 +65,15 @@ export const homeOplossing = {
 export const homeUsps = {
   titel: "Om Cartist samen te vatten:",
   intro: "Wij - Isolde en Steven - staan elke dag voor jou klaar:",
+  // **…** = vetgedrukt. Persoonlijk contact staat bewust eerst.
   punten: [
-    "Radicale transparantie. Doen wat we zeggen en zeggen wat we doen.",
-    "Persoonlijk contact. We ontvangen je zoals familie.",
-    "Efficiënt, eerlijk en zonder gezever.",
-    "Eén pitstop voor jouw wagen: sleutelen, verkopen en aankopen.",
-    "Met een technisch hart, olie als bloed en een aanpak afgestemd op jou.",
+    "**Persoonlijk contact.** We ontvangen je zoals familie.",
+    "**Radicale transparantie.** Doen wat we zeggen en zeggen wat we doen.",
+    "**Efficiënt, eerlijk** en zonder gezever.",
+    "**Eén pitstop voor jouw wagen:** sleutelen, verkopen en aankopen.",
+    "Met een **technisch hart**, olie als bloed en een aanpak afgestemd op jou.",
   ],
   kortom: "Kortom: Maatwerk vóór papierwerk.",
-  knop: { label: "Ontdek meer over ons", href: "/over-ons/" },
-};
-
-export const homeSpotlight = {
-  titel: "Tweedehands auto’s in de spotlight",
-  tekst: [
-    "Grondig gereinigd. Car-Pass gecertificeerd. Eén jaar garantie.",
-    "Volledig technisch in orde gebracht en geselecteerd door Cartist.",
-  ],
 };
 
 export const homeFormulier = {

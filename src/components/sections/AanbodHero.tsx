@@ -1,0 +1,590 @@
+"use client";
+
+import { useEffect, useRef, type CSSProperties, type ComponentType } from "react";
+import { asset } from "@/lib/utils";
+import { aanbodBandPatch, aanbodOpdruk, aanbodStanden } from "@/data/aanbod-04";
+import { ScrollWijzer } from "@/components/ui/ScrollWijzer";
+import { IconAttest, IconGlans, IconSchild, IconSleutel, IconWeg } from "@/components/ui/Icons";
+
+/**
+ * Hero van de aanbodpagina:
+ *
+ * 1. Beginbeeld + zoom ("Cartist 04" uit de map Hero Aanbod): de zwarte BMW Alpina met de CARTIST-opdruk op de
+ *    voorruit tussen twee groene MINI Cabrio's. Eén scherpe foto (5440×3060) waarop de camera bij het scrollen
+ *    vloeiend inzoomt (192 standen, geïnterpoleerd) tot enkel de vectoropdruk overblijft, die uitdooft naar zwart.
+ *    Ranke titel bovenaan, klein zinnetje onderaan; die vervagen zodra de zoom begint.
+ * 2. Daarna: een statement in het midden. Eén voor één komen de USP's (kwaliteitslabel) tevoorschijn als glazen
+ *    blauwe kaarten met een passend icoon, in een ronde rond de tekst die langzaam meedraait.
+ *    Op gsm komen de kaarten onder elkaar onder het statement.
+ * 3. Finale (automatisch zodra de vijfde kaart staat): het statement verdwijnt, de USP-kaarten vallen als blokken naar
+ *    onderen, elk op hun plaats in een rij; daarna zoomt het beeld terug uit naar de BMW en de MINI's en komt de
+ *    titel terug. De rij loopt vanzelf van links naar rechts. Tijdens de finale kan je niet verder scrollen.
+ *    De hero krimpt bij de start tot één scherm (de
+ *    scrollpositie schuift mee, er verspringt niets) en de animatie speelt niet opnieuw af, tot de pagina herladen wordt.
+ *
+ * Beelden: public/images/aanbod-hero/{poster,klein,groot}.webp. Wie minder beweging wil (toestelinstelling),
+ * krijgt het beginbeeld en de kaarten gewoon eronder.
+ */
+const MAP = "/images/aanbod-hero";
+/** Deel van de scroll waarin de zoom afspeelt */
+const ZOOM_EINDE = 0.45;
+/**
+ * Waar de scrollreeks stopt: net nadat de vijfde USP-kaart volledig staat (start 0.51 + 4 × 0.066 + 0.07 ≈ 0.844).
+ * Daar start de finale (automatisch, op tijd). De hoogte van .aanbod-hero in globals.css is hierop afgestemd
+ * (100svh + 500svh × 0.85 = 525svh; staand 100svh + 400svh × 0.85 = 440svh), zodat het tempo gelijk blijft.
+ */
+const SCROLL_EINDE = 0.85;
+
+/**
+ * Is de animatie al eens helemaal afgespeeld? Bewust in het geheugen (niet in sessionStorage): wie terugkomt via een
+ * link of de terugknop krijgt meteen de eindstand; na herladen speelt alles opnieuw.
+ */
+let aanbodKlaar = false;
+const LAATSTE = aanbodStanden.length - 1;
+
+/** Icoon per USP, in de volgorde van het kwaliteitslabel */
+const ICONEN: ComponentType<{ className?: string }>[] = [IconSleutel, IconAttest, IconGlans, IconSchild, IconWeg];
+
+const klem = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/** 0 → 1 tussen a en b */
+const fase = (p: number, a: number, b: number) => klem((p - a) / (b - a));
+const zacht = (t: number) => t * t * (3 - 2 * t);
+
+/** Camerastand voor zoomvoortgang t op een doek van w×h: [x, y, schaal, achtergrond, opdruk] */
+function stand(t: number, w: number, h: number) {
+  const i = t * LAATSTE;
+  const j = Math.floor(i);
+  const k = Math.min(j + 1, LAATSTE);
+  const [z, v, bg, fg] = aanbodStanden[j].map((a, n) => a + (aanbodStanden[k][n] - a) * (i - j));
+  const basis = Math.min(w, h * 2.48);
+  // Op smalle (staande) schermen komen de wagens eerder dichterbij
+  const mob = zacht(klem((1.62 - w / h) / 0.98));
+  const r = (625 * z) / 5440;
+  const sc = (basis / 625) * (r + mob * 0.96 * Math.max(0, r - 625 / 5440) * Math.max(0, 0.91 - r));
+  return [w / 2 - 2720 * sc, h / 2 - ((419 * basis) / 5440) * v - 1111 * sc, sc, bg, fg] as const;
+}
+
+export function AanbodHero({
+  titel,
+  intro,
+  usps,
+  statement,
+}: {
+  titel: string;
+  intro: string[];
+  /** Kaarten die rond het statement tevoorschijn komen */
+  usps: string[];
+  /** Tekst in het midden (één string per regel) */
+  statement: string[];
+}) {
+  const sectie = useRef<HTMLElement>(null);
+  const plak = useRef<HTMLDivElement>(null);
+  const doek = useRef<HTMLCanvasElement>(null);
+
+  // Eerste woord op de eerste regel, de rest eronder (twee rustige regels)
+  const [eerste, ...rest] = titel.split(" ");
+  const regels = [[eerste], rest];
+  let woordIndex = 0;
+
+  useEffect(() => {
+    const s = sectie.current;
+    const pl = plak.current;
+    const cv = doek.current;
+    if (!s || !pl || !cv) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const sec: HTMLElement = s;
+    const plakEl: HTMLDivElement = pl;
+    const canvas: HTMLCanvasElement = cv;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const c2d: CanvasRenderingContext2D = ctx;
+
+    const q = (sel: string) => pl.querySelector<HTMLElement>(sel)!;
+    const kop = q(".aanbod-kop");
+    const onder = q(".aanbod-onder");
+    const gloed = q(".aanbod-gloed");
+    const stmt = q(".aanbod-statement");
+    const kaarten = Array.from(pl.querySelectorAll<HTMLElement>(".aanbod-usps .aanbod-usp"));
+    const n = kaarten.length;
+    const band = q(".aanbod-band");
+    let afgerond = false;
+
+    /* ——— Beelden: poster meteen, daarna de scherpe foto (klein of groot volgens schermgrootte) ——— */
+    const zuinig = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const laadBeeld = (naam: string) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => (aanbodKlaar && sec.classList.contains("is-klaar") ? tekenZoom(0) : plan(true));
+      img.src = naam.startsWith("data:") ? naam : asset(`${MAP}/${naam}.webp`);
+      return img;
+    };
+    const klaar = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth > 0;
+    const poster = laadBeeld("poster");
+    const patch = laadBeeld(aanbodBandPatch);
+    const fotos: Partial<Record<"klein" | "groot", HTMLImageElement>> = {};
+    let soort: "klein" | "groot" = "klein";
+    const paden = aanbodOpdruk.map(([kleur, d]) => [kleur, new Path2D(d)] as const);
+
+    /** Scherpste beeld dat al geladen is */
+    function achtergrond() {
+      const f = fotos[soort];
+      if (klaar(f ?? null)) return f!;
+      if (soort === "groot" && klaar(fotos.klein ?? null)) return fotos.klein!;
+      return klaar(poster) ? poster : null;
+    }
+
+    /* ——— Canvas op schermgrootte (max. ±8,4 megapixel) ——— */
+    let cw = 0;
+    let ch = 0;
+    function maat() {
+      const r = plakEl.getBoundingClientRect();
+      const w = Math.max(1, r.width);
+      const h = Math.max(1, r.height);
+      const ratio = Math.min(window.devicePixelRatio || 1, 4096 / w, 4096 / h, Math.sqrt(8_400_000 / (w * h)));
+      cw = Math.round(w * ratio);
+      ch = Math.round(h * ratio);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      soort = zuinig || cw < 1500 ? "klein" : "groot";
+      if (!fotos[soort]) fotos[soort] = laadBeeld(soort);
+    }
+
+    let raf = 0;
+    let vorige = -1;
+
+    function tekenZoom(t: number) {
+      const bron = achtergrond();
+      if (!bron) return;
+      const c = c2d;
+      const [x, y, sc, bg, fg] = stand(t, cw, ch);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, cw, ch);
+      canvas.style.opacity = "1";
+      if (!fg) return;
+      c.save();
+      c.setTransform(sc, 0, 0, sc, x, y);
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
+      const gepatcht = klaar(patch);
+      if (bg) {
+        c.drawImage(bron, 0, 0, 5440, 3060);
+        if (gepatcht) c.drawImage(patch, 2370, 1031, 700, 170);
+        // Smallere schermen: boven- en onderrand van de foto zacht laten overlopen in het zwart
+        if (cw / ch < 1.766) {
+          const g = c.createLinearGradient(0, 0, 0, 3060);
+          for (const [v, kl] of [[0, "#000"], [0.14, "rgba(0,0,0,0)"], [0.87, "rgba(0,0,0,0)"], [1, "#000"]] as const)
+            g.addColorStop(v, kl);
+          c.fillStyle = g;
+          c.fillRect(0, 0, 5440, 3060);
+        }
+        c.globalAlpha = 1 - bg;
+        c.fillStyle = "#000";
+        c.fillRect(-1, -1, 5442, 3062);
+      }
+      // Scherpe vectoropdruk op de voorruit (blijft over wanneer de wagen in het zwart verdwijnt)
+      if (gepatcht || !bg || bg < 1) {
+        c.translate(2720, 1111);
+        c.globalAlpha = 0.895 * fg * (gepatcht ? 1 : 1 - bg);
+        const wit = c.createLinearGradient(-153, 0, 317, 0);
+        wit.addColorStop(0, "#f8f8f8");
+        wit.addColorStop(0.7, "#f0f0f0");
+        wit.addColorStop(1, "#f1f1f1");
+        for (const [inkt, pad] of paden) {
+          c.fillStyle = inkt.startsWith("#") ? inkt : wit;
+          c.fill(pad, "evenodd");
+        }
+      }
+      c.restore();
+    }
+
+    function teken(forceer = false) {
+      raf = 0;
+      if (afgerond) return;
+      const r = sec.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const w = window.innerWidth;
+      const ruw = klem(-r.top / Math.max(1, r.height - vh));
+      const p = ruw * SCROLL_EINDE;
+      const zelfde = Math.abs(p - vorige) < 0.0002;
+      vorige = p;
+
+      // Einde van de scrollreeks (de vijfde kaart staat): de finale speelt vanzelf af
+      if (ruw >= 0.995) {
+        startFinale();
+        return;
+      }
+
+      /* — 1. Zoom — */
+      const z = fase(p, 0, ZOOM_EINDE);
+      if (forceer || !zelfde) tekenZoom(z);
+      if (zelfde && !forceer) {
+        // Terug in beeld na voorbij te scrollen: het vanzelf draaien weer opstarten
+        if (!lus) zetKaarten(p, w, vh, r.bottom > 0);
+        return;
+      }
+
+      const t = fase(z, 0, 0.18); // titel en zinnetje verdwijnen in het begin van de zoom
+      kop.style.opacity = String(1 - t);
+      kop.style.filter = t > 0 ? `blur(${(t * 16).toFixed(2)}px)` : "";
+      kop.style.transform = `translate3d(0, ${(-t * 5).toFixed(2)}svh, 0) scale(${(1 + t * 0.1).toFixed(4)})`;
+      onder.style.opacity = String(1 - fase(z, 0, 0.1));
+      onder.style.transform = `translate3d(0, ${(fase(z, 0, 0.1) * 2).toFixed(2)}rem, 0)`;
+
+      /* — 2. Statement met een zachte blauwe gloed erachter — */
+      const st = zacht(fase(p, ZOOM_EINDE - 0.02, ZOOM_EINDE + 0.06));
+      stmt.style.opacity = String(st);
+      stmt.style.filter = st < 1 ? `blur(${((1 - st) * 12).toFixed(2)}px)` : "";
+      gloed.style.opacity = String(zacht(fase(p, ZOOM_EINDE - 0.04, ZOOM_EINDE + 0.08)));
+
+      /* — 3. USP-kaarten — */
+      zetKaarten(p, w, vh, r.bottom > 0);
+    }
+
+    /** De hero krimpt tot één scherm; de scrollpositie schuift evenveel mee, zodat er niets verspringt */
+    function krimp(klasse: string) {
+      const voor = sec.offsetHeight;
+      const y = window.scrollY;
+      sec.classList.add(klasse);
+      const verschil = voor - sec.offsetHeight;
+      if (verschil > 0) window.scrollTo({ top: Math.max(0, y - verschil), behavior: "instant" });
+    }
+
+    const wacht = (ms: number) => new Promise<void>((klaar) => window.setTimeout(klaar, ms));
+
+    /* Tijdens de finale kan je niet verder scrollen: wiel, vegen en scrolltoetsen doen niets, en wat toch nog
+       schuift (bv. het naschuiven op een gsm) zetten we meteen terug. */
+    let vastY: number | null = null;
+    const SCROLLTOETSEN = new Set([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"]);
+    const blokkeer = (e: Event) => {
+      if (vastY !== null && e.cancelable) e.preventDefault();
+    };
+    const blokkeerToets = (e: KeyboardEvent) => {
+      if (vastY === null || !SCROLLTOETSEN.has(e.key)) return;
+      const doel = e.target as HTMLElement | null;
+      if (doel?.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+    };
+    const houdVast = () => {
+      if (vastY !== null && Math.abs(window.scrollY - vastY) > 1) window.scrollTo({ top: vastY, behavior: "instant" });
+    };
+    function zetVast() {
+      vastY = window.scrollY;
+      window.addEventListener("wheel", blokkeer, { passive: false });
+      window.addEventListener("touchmove", blokkeer, { passive: false });
+      window.addEventListener("keydown", blokkeerToets);
+      window.addEventListener("scroll", houdVast, { passive: true });
+    }
+    function laatLos() {
+      vastY = null;
+      window.removeEventListener("wheel", blokkeer);
+      window.removeEventListener("touchmove", blokkeer);
+      window.removeEventListener("keydown", blokkeerToets);
+      window.removeEventListener("scroll", houdVast);
+    }
+
+    /**
+     * Finale, automatisch (niet volgens de scroll):
+     * 1. statement en gloed verdwijnen;
+     * 2. de USP-kaarten vallen één voor één als blokken naar onderen, elk op hun plaats in de rij (met een kleine stuit);
+     * 3. pas als ze allemaal liggen, zoomt het beeld terug uit naar de BMW en de MINI's en komt de titel terug
+     *    (het zinnetje niet);
+     * 4. de rij gaat vanzelf van links naar rechts lopen.
+     */
+    async function startFinale() {
+      if (afgerond) return;
+      afgerond = true;
+      aanbodKlaar = true;
+      cancelAnimationFrame(lus);
+      lus = 0;
+      krimp("is-finale");
+      // Wie in één ruk voorbij de hero scrolde, komt terug op de hero: de finale moet in beeld spelen
+      const heroBoven = Math.round(sec.getBoundingClientRect().top + window.scrollY);
+      if (Math.abs(window.scrollY - heroBoven) > 1) window.scrollTo({ top: heroBoven, behavior: "instant" });
+      zetVast();
+
+      // Eerst de eindstand van de scrollreeks neerzetten (wie in één ruk voorbij scrolde, heeft die nooit gezien):
+      // ingezoomd, statement en gloed zichtbaar, de vijf kaarten op hun plaats, titel en zinnetje weg
+      tekenZoom(1);
+      kop.style.opacity = "0";
+      onder.style.opacity = "0";
+      stmt.style.opacity = "1";
+      stmt.style.filter = "";
+      gloed.style.opacity = "1";
+      zetKaarten(SCROLL_EINDE, window.innerWidth, window.innerHeight, true);
+
+      const baan = band.querySelector<HTMLElement>(".aanbod-band-baan")!;
+      const plekken = Array.from(band.querySelectorAll<HTMLElement>(".aanbod-band-lijst:first-child .aanbod-usp"));
+      // De band stilzetten op zijn beginstand (de eerste lijst links), zodat de kaarten precies daar kunnen landen
+      baan.style.animation = "none";
+      void baan.offsetWidth;
+
+      /* 1. Statement en gloed weg */
+      for (const el of [stmt, gloed]) {
+        el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 350, easing: "ease", fill: "forwards" });
+      }
+      await wacht(80);
+
+      /* 2. Blokken vallen */
+      const oorsprong = (plakEl.querySelector(".aanbod-usps") as HTMLElement).getBoundingClientRect();
+      const vallen = kaarten.map((kaart, i) => {
+        const plek = plekken[i]?.getBoundingClientRect();
+        if (!plek) return Promise.resolve();
+        const nu = kaart.getBoundingClientRect();
+        const schaal = nu.width > 0 ? plek.width / nu.width : 1;
+        const x = plek.left + plek.width / 2 - oorsprong.left;
+        const y = plek.top + plek.height / 2 - oorsprong.top;
+        const naar = (dy: number, graden: number) =>
+          `translate3d(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px, 0) translate(-50%, -50%) rotate(${graden}deg) scale(${schaal.toFixed(4)})`;
+        const kant = i % 2 === 0 ? -1 : 1;
+        kaart.style.filter = "";
+        kaart.style.opacity = "1";
+        return kaart
+          .animate(
+            [
+              { transform: kaart.style.transform, offset: 0, easing: "cubic-bezier(0.55, 0, 0.9, 0.45)" },
+              // Vallen (versnellend), lichtjes kantelend
+              { transform: naar(0, kant * 3), offset: 0.7, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+              // Kleine stuit
+              { transform: naar(-16, kant * -1.5), offset: 0.85, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" },
+              { transform: naar(0, 0), offset: 1 },
+            ],
+            { duration: 720, delay: i * 90, fill: "forwards" },
+          )
+          .finished.then(() => {
+            kaart.style.transform = naar(0, 0);
+          });
+      });
+      await Promise.all(vallen);
+      await wacht(60);
+
+      // De band neemt over (de kaarten liggen exact op de plaatsen van de eerste lijst)
+      band.style.opacity = "1";
+      band.style.transform = "";
+      for (const kaart of kaarten) {
+        kaart.getAnimations().forEach((a) => a.cancel());
+        kaart.style.visibility = "hidden";
+      }
+
+      /* 3. Beeld zoomt terug uit, de titel komt terug */
+      const duur = 1100;
+      const start = performance.now();
+      kop.style.filter = "";
+      kop.style.transform = "";
+      kop.animate([{ opacity: 0, transform: "translate3d(0, -1.5rem, 0)" }, { opacity: 1, transform: "none" }], {
+        duration: 650,
+        delay: 350,
+        easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        fill: "forwards",
+      });
+      await new Promise<void>((klaar) => {
+        const stap = (nu: number) => {
+          const t = klem((nu - start) / duur);
+          // Zacht in, zacht uit
+          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          tekenZoom(1 - e);
+          if (t < 1) requestAnimationFrame(stap);
+          else klaar();
+        };
+        requestAnimationFrame(stap);
+      });
+
+      /* 4. Eindstand: de rij gaat lopen */
+      zetEindstand();
+    }
+
+    /** Eindstand: beginbeeld met de titel en de lopende band met de USP's; de animatie speelt niet opnieuw */
+    function zetEindstand() {
+      laatLos();
+      afgerond = true;
+      aanbodKlaar = true;
+      sec.classList.add("is-klaar");
+      tekenZoom(0);
+      for (const el of [kop, onder, stmt, gloed, band, ...kaarten]) {
+        el.getAnimations().forEach((a) => a.cancel());
+        el.style.opacity = "";
+        el.style.filter = "";
+        el.style.transform = "";
+        el.style.visibility = "";
+      }
+      const baan = band.querySelector<HTMLElement>(".aanbod-band-baan");
+      if (baan) baan.style.animation = "";
+    }
+
+    /* USP-kaarten: één voor één tevoorschijn in een ronde die meedraait met het scrollen. Zodra ze er op desktop
+       allemaal staan, draait de ronde ook vanzelf verder (zonder scrollen) op een rustig, constant tempo. */
+    const AUTO_SNELHEID = 0.1; // radialen per seconde (± 1 toer per minuut)
+    let autoHoek = 0;
+    let lus = 0;
+    let vorigeTijd = 0;
+    let laatste = { p: 0, w: 0, vh: 0 };
+
+    function zetKaarten(p: number, w: number, vh: number, inBeeld: boolean) {
+      laatste = { p, w, vh };
+      const smal = w < 640 || w / vh <= 1;
+      const draai = fase(p, ZOOM_EINDE + 0.02, 0.98) * 0.55 + autoHoek; // radialen
+      const rx = Math.min(w * 0.33, 560);
+      const ry = Math.min(vh * 0.32, 290);
+      const start = ZOOM_EINDE + 0.06;
+      const stap = (0.84 - start) / n;
+      let allemaal = n > 0;
+      for (let i = 0; i < n; i++) {
+        const el = kaarten[i];
+        const k = zacht(fase(p, start + i * stap, start + i * stap + 0.07));
+        if (k < 1) allemaal = false;
+        let x: number;
+        let y: number;
+        if (smal) {
+          // Onder elkaar, onder het statement
+          x = 0;
+          y = -vh * 0.06 + i * 72 + (1 - k) * 24;
+        } else {
+          // Gelijk verdeeld over een ellips, beginnend linksboven, met de klok mee
+          const hoek = -Math.PI * 0.7 + (i / n) * Math.PI * 2 + draai;
+          const uit = 0.72 + 0.28 * k; // komt van iets dichter bij het midden naar zijn plek
+          x = Math.cos(hoek) * rx * uit;
+          y = Math.sin(hoek) * ry * uit;
+        }
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.86 + k * 0.14).toFixed(4)})`;
+        el.style.opacity = String(k);
+        el.style.filter = k < 1 ? `blur(${((1 - k) * 10).toFixed(2)}px)` : "";
+        el.style.visibility = k <= 0 ? "hidden" : "visible";
+      }
+
+      // Vanzelf draaien: enkel op desktop, als alle kaarten er staan en de hero in beeld is
+      const draaien = allemaal && !smal && inBeeld && !afgerond;
+      if (draaien && !lus) {
+        vorigeTijd = 0;
+        lus = requestAnimationFrame(draaiLus);
+      } else if (!draaien && lus) {
+        cancelAnimationFrame(lus);
+        lus = 0;
+      }
+    }
+
+    function draaiLus(nu: number) {
+      const dt = vorigeTijd ? Math.min(0.1, (nu - vorigeTijd) / 1000) : 0;
+      vorigeTijd = nu;
+      autoHoek += dt * AUTO_SNELHEID;
+      lus = requestAnimationFrame(draaiLus);
+      zetKaarten(laatste.p, laatste.w, laatste.vh, sec.getBoundingClientRect().bottom > 0);
+    }
+
+    function plan(forceer = false) {
+      if (forceer) {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => teken(true));
+      } else if (!raf) raf = requestAnimationFrame(() => teken());
+    }
+    const opScroll = () => plan();
+    const opMaat = () => {
+      maat();
+      if (sec.classList.contains("is-klaar")) tekenZoom(0);
+      else if (!afgerond) plan(true);
+    };
+
+    maat();
+    // Al eens afgespeeld (terug via een link of de terugknop): meteen de eindstand
+    if (aanbodKlaar) zetEindstand();
+    else teken(true);
+    window.addEventListener("scroll", opScroll, { passive: true });
+    window.addEventListener("resize", opMaat);
+    return () => {
+      window.removeEventListener("scroll", opScroll);
+      window.removeEventListener("resize", opMaat);
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(lus);
+      laatLos();
+    };
+  }, []);
+
+  return (
+    <section ref={sectie} className="aanbod-hero vlak-donker" aria-labelledby="aanbod-titel">
+      <div ref={plak} className="aanbod-plak">
+        {/* Beginbeeld: meteen zichtbaar; het canvas neemt over zodra het geladen is */}
+        <picture className="aanbod-beeld">
+          <source media="(min-width: 1200px)" srcSet={asset(`${MAP}/klein.webp`)} />
+          <img
+            src={asset(`${MAP}/poster.webp`)}
+            alt="Een BMW Alpina Touring met de Cartist-opdruk op de voorruit, tussen twee groene MINI Cabrio’s"
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
+        <canvas ref={doek} aria-hidden="true" className="aanbod-canvas" style={{ opacity: 0 }} />
+        <div aria-hidden="true" className="aanbod-waas" />
+
+        <div className="aanbod-kop">
+          <h1 id="aanbod-titel" className="aanbod-titel">
+            {regels.map((woorden, r) => (
+              <span key={r} className="aanbod-regel">
+                {woorden.map((woord) => {
+                  const i = woordIndex++;
+                  return (
+                    <span key={`${woord}-${i}`} className="aanbod-woord" style={{ "--i": i } as CSSProperties}>
+                      {woord}
+                    </span>
+                  );
+                })}
+              </span>
+            ))}
+          </h1>
+        </div>
+
+        <div className="aanbod-onder">
+          <div className="aanbod-voet">
+            {intro.map((zin) => (
+              <p key={zin}>{zin}</p>
+            ))}
+          </div>
+        </div>
+        <ScrollWijzer />
+
+        {/* ——— Na de zoom: statement en de USP-kaarten ——— */}
+        <div aria-hidden="true" className="aanbod-gloed" />
+        <p className="aanbod-statement">
+          {statement.map((regel) => (
+            <span key={regel}>{regel}</span>
+          ))}
+        </p>
+        <ul className="aanbod-usps">
+          {usps.map((usp, i) => {
+            const Icoon = ICONEN[i % ICONEN.length];
+            return (
+              <li key={usp} className="aanbod-usp review-glas">
+                <span className="aanbod-usp-icoon">
+                  <Icoon className="size-5" />
+                </span>
+                {usp.replace(/\.$/, "")}
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* ——— Finale: de USP's als band onderaan, vanzelf van links naar rechts ——— */}
+        <div className="aanbod-band" aria-hidden="true">
+          <div className="aanbod-band-baan">
+            {[0, 1].map((reeks) => (
+              <ul key={reeks} className="aanbod-band-lijst">
+                {usps.map((usp, i) => {
+                  const Icoon = ICONEN[i % ICONEN.length];
+                  return (
+                    <li key={usp} className="aanbod-usp review-glas wr-usp">
+                      <span className="aanbod-usp-icoon">
+                        <Icoon className="size-5" />
+                      </span>
+                      {usp.replace(/\.$/, "")}
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

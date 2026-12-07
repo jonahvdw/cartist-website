@@ -89,7 +89,7 @@
   font-weight: 650;
 }
 @utility t-knop {
-  font-size: 1rem;
+  font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 650;
   letter-spacing: 0.005em;
@@ -132,6 +132,20 @@
 
 html {
   scroll-behavior: smooth;
+  /* De header ligt vast bovenaan: ankers niet eronder laten verdwijnen */
+  scroll-padding-top: 5rem;
+}
+
+/*
+ * HEADER ALS OVERLAY
+ * De header (5rem) ligt over de eerste sectie. Begint de pagina donker, dan loopt die sectie
+ * onder de header door; anders schuift de inhoud 5rem op.
+ */
+main > .vlak-donker:first-child {
+  padding-top: 5rem;
+}
+main:not(:has(> .vlak-donker:first-child)) {
+  padding-top: 5rem;
 }
 
 body {
@@ -186,13 +200,22 @@ body {
 }
 
 /*
- * INTRO — BMW-logo draait en wordt het Cartist-beeldmerk (zie components/layout/Intro.tsx).
+ * INTRO — schermvullend laadscherm (desktop/gsm, 3 s, zie components/layout/Intro.tsx).
  * Zonder JavaScript is data-intro leeg: dan blijft de intro verborgen.
  */
 .intro {
   display: none;
 }
-html[data-intro="actief"] .intro {
+/* Zelfde nachtachtergrond als de vectorscène (cp-night), zodat er geen sprong is vóór het eerste beeld getekend is */
+/*
+ * Fasen: data-intro="actief" (laadscherm speelt) → "landen" (logo schuift naar de header; de achtergrond vervaagt
+ * en de hero begint al in te vloeien) → "klaar" (headerlogo neemt in één keer over, zonder overgang).
+ */
+.intro-achtergrond {
+  background-color: #080b10;
+  background-image: radial-gradient(71% 71% at 37% 47%, #28303c 0%, #141922 55%, #080b10 100%);
+}
+html:is([data-intro="actief"], [data-intro="landen"]) .intro {
   display: flex;
   /* Vangnet: mocht het script niet laden, dan verdwijnt de intro toch */
   animation: intro-vangnet 0.4s 9s forwards;
@@ -200,7 +223,11 @@ html[data-intro="actief"] .intro {
 [data-intro-doel] {
   transition: opacity 0.35s ease;
 }
-html[data-intro="actief"] [data-intro-doel] {
+/* Overdracht na de landing: het headerlogo verschijnt in één keer op de plek van het vliegende logo */
+html.intro-overdracht [data-intro-doel] {
+  transition: none;
+}
+html:is([data-intro="actief"], [data-intro="landen"]) [data-intro-doel] {
   opacity: 0;
   animation: intro-vangnet-logo 0.4s 9s forwards;
 }
@@ -215,4 +242,2591 @@ html[data-intro="actief"] [data-intro-doel] {
   to {
     opacity: 1;
   }
+}
+
+/*
+ * MOTION — reveal (M1/M2 uit DESIGN.md)
+ * Alleen als JavaScript draait (html[data-js]) wordt inhoud even verborgen;
+ * het vangnet toont alles na 3 s mocht de waarnemer niet starten.
+ */
+html[data-js] [data-reveal] {
+  transition:
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1) var(--vertraging, 0ms),
+    translate 0.48s cubic-bezier(0.22, 1, 0.36, 1) var(--vertraging, 0ms);
+}
+html[data-js] [data-reveal]:not([data-zichtbaar]) {
+  opacity: 0;
+  translate: 0 16px;
+}
+/* Vangnet: enkel zolang de waarnemer nog niet draait (daarna verbergt hij uit beeld en toont hij in beeld) */
+html[data-js]:not([data-reveal-actief]) [data-reveal]:not([data-zichtbaar]) {
+  animation: reveal-vangnet 0s 3s forwards;
+}
+@keyframes reveal-vangnet {
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-js] [data-reveal]:not([data-zichtbaar]) {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/*
+ * HOMEHERO — foto als volledige achtergrond (zie components/sections/HomeHero.tsx).
+ * Eindtoestand = gewone CSS. De inkomende beweging loopt enkel bij html[data-hero="speel"]
+ * en staat stil zolang de intro (BMW → Cartist) speelt.
+ */
+
+/* Leesbaarheid op de foto: zachte schaduw onder alle tekst (kaarten en knoppen houden hun eigen vlak) */
+.fhero-schaduw :is(h1, p, span) {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 2px 18px rgb(0 0 0 / 0.55);
+}
+.fhero-schaduw a :is(span) {
+  text-shadow: none;
+}
+
+/*
+ * Kadrering: op gsm staat de wagen in het midden. Vanaf desktop zoomt de foto in vanaf linksonder, zodat de
+ * wagen (in de foto rond 34–74 % breed, 45–81 % hoog) rechts van de tekst en boven de reviews staat.
+ */
+.fhero-beeld {
+  object-position: 56% 50%;
+}
+@media (min-width: 64rem) {
+  .fhero-beeld {
+    object-position: 0% 100%;
+    transform-origin: 0% 100%;
+    scale: 1.15; /* evenwicht: de BMW mooi rechts, zonder de foto (2048 px) zichtbaar uit te vergroten */
+  }
+}
+
+html[data-hero="speel"] .fhero .hs {
+  animation-duration: var(--duur);
+  animation-delay: calc(var(--start) + var(--d, 0ms));
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+html[data-hero="speel"] .fhero .hs-tekst { --start: 150ms; --duur: 700ms; animation-name: hs-op; }
+html[data-hero="speel"] .fhero .hs-foto { --start: 0ms; --duur: 1100ms; animation-name: hs-foto; }
+html[data-hero="speel"] .fhero .hs-chip { --start: 200ms; --duur: 650ms; animation-name: hs-op; }
+
+/* Hero uit beeld geweest: verborgen klaarzetten, zodat de inkomende beweging opnieuw speelt (zie HeroAfspeler) */
+html[data-hero="uit"] .fhero .hs {
+  opacity: 0;
+}
+
+/* Wacht tot de intro klaar is */
+html[data-hero="speel"][data-intro="actief"] .fhero .hs {
+  animation-play-state: paused;
+}
+
+@keyframes hs-op {
+  from { opacity: 0; translate: 0 10px; }
+}
+@keyframes hs-foto {
+  from { opacity: 0; scale: 1.04; }
+}
+
+/*
+ * KRUISEMBLEEM (probleemsectie, homepagina): rood embleem met een wit kruis, als munt met dikte, dat traag rond
+ * zijn Y-as draait in 3D. Alle emblemen draaien gelijktijdig.
+ * - Randlagen (.kruis-rand) op verschillende diepte (--z) vormen de dikte; voor- en achtervlak liggen erop.
+ * - Het glanslicht op de vlakken verschuift mee met de draai, zodat het licht echt op het embleem lijkt te vallen.
+ */
+.kruis-embleem {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  perspective: 180px;
+  filter: drop-shadow(0 4px 10px rgb(231 61 35 / 0.35));
+}
+.kruis-draai {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.kruis-rand {
+  position: absolute;
+  inset: 1%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #6e170a, #c2321b 45%, #e8573e 52%, #9c2512 70%, #6e170a);
+  transform: translateZ(var(--z));
+}
+.kruis-vlak {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #ff6a4f 0%, var(--color-vermiljoen) 45%, #b52a15 100%);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.22),
+    inset 0 -3px 6px rgb(0 0 0 / 0.25);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.kruis-voor {
+  transform: translateZ(3.5px);
+}
+.kruis-achter {
+  transform: rotateY(180deg) translateZ(3.5px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kruis-draai {
+    animation: kruis-draaien 5s linear infinite;
+  }
+  .kruis-vlak {
+    animation: kruis-licht 5s linear infinite;
+  }
+}
+@keyframes kruis-draaien {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+/* Licht: helder als het vlak naar de kijker staat, donkerder als het wegdraait */
+@keyframes kruis-licht {
+  0%, 100% { filter: brightness(1.08); }
+  25% { filter: brightness(0.7); }
+  50% { filter: brightness(1.08); }
+  75% { filter: brightness(0.7); }
+}
+
+
+/*
+ * REVIEWSPOTLIGHT (homepagina, zie components/sections/ReviewSpotlight.tsx): donkerblauw, premium.
+ */
+.review-spotlight {
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 0%, rgb(50 79 155 / 0.55), transparent 70%),
+    linear-gradient(180deg, #0f1b3d 0%, #0a1430 100%);
+}
+/* Over ons: de witte sectie erboven loopt geleidelijk over in het donkerblauw */
+.review-spotlight-van-wit {
+  background:
+    linear-gradient(
+      180deg,
+      #fff 0,
+      rgb(255 255 255 / 0.85) 2.5rem,
+      rgb(255 255 255 / 0.55) 5rem,
+      rgb(255 255 255 / 0.25) 8rem,
+      rgb(255 255 255 / 0.08) 11rem,
+      transparent 14rem
+    ),
+    radial-gradient(ellipse 60% 55% at 50% 14rem, rgb(50 79 155 / 0.55), transparent 70%),
+    linear-gradient(180deg, #0f1b3d 0%, #0a1430 100%);
+}
+.review-uitgelicht {
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
+  box-shadow:
+    0 40px 80px -40px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.14);
+  /* Geen backdrop-filter: die moet bij elk beeld van de beweging opnieuw berekend worden (haperen) */
+}
+/* Rij: schuifbalk verbergen (je schuift met de pijltjes, slepen of het trackpad) */
+.review-rij {
+  scrollbar-width: none;
+}
+.review-rij::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * OPLOSSING ("Cartist toont dat het anders kan", zie components/sections/OplossingScroll.tsx)
+ * Zonder scrollanimatie: gewone sectie, de foto staat in haar vak.
+ * Met scrollanimatie (data-scroll): de sectie is 2,4 × de schermhoogte; het podium blijft staan (sticky) en
+ * --verschijn / --groei (0 → 1) sturen de vorm van de foto (clip-path) en het wegschuiven van de tekst.
+ */
+.oplossing-foto { visibility: hidden; }
+.oplossing[data-scroll] { height: 240svh; }
+.oplossing[data-scroll] .oplossing-podium {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+.oplossing[data-scroll] .oplossing-vak-foto { visibility: hidden; }
+/*
+ * De foto zelf groeit mee van het vak (gemeten: --vak-*) naar de hele sectie, zodat ze in het vak niet extra
+ * ingezoomd is. Verschijnen: van onder naar boven opengaan (clip-path binnen de foto).
+ */
+.oplossing[data-scroll] .oplossing-foto {
+  visibility: visible;
+  z-index: 0;
+  overflow: hidden;
+  top: calc(var(--vak-boven, 0px) * (1 - var(--groei, 0)));
+  right: calc(var(--vak-rechts, 0px) * (1 - var(--groei, 0)));
+  bottom: calc(var(--vak-onder, 0px) * (1 - var(--groei, 0)));
+  left: calc(var(--vak-links, 0px) * (1 - var(--groei, 0)));
+  border-radius: calc(1.5rem * (1 - var(--groei, 0)));
+  clip-path: inset(calc((1 - var(--verschijn, 1)) * 100%) 0 0 0 round calc(1.5rem * (1 - var(--groei, 0))));
+}
+/* Gsm: titel naar boven en body naar onder uit beeld */
+.oplossing[data-scroll] .oplossing-titel {
+  translate: 0 calc(var(--groei, 0) * -180%);
+  opacity: calc(1 - var(--groei, 0) * 1.4);
+}
+.oplossing[data-scroll] .oplossing-onder {
+  translate: 0 calc(var(--groei, 0) * 180%);
+  opacity: calc(1 - var(--groei, 0) * 1.4);
+}
+/* Desktop: de tekst schuift naar links uit beeld */
+@media (min-width: 64rem) {
+  .oplossing[data-scroll] .oplossing-titel {
+    translate: calc(var(--groei, 0) * -130%) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fhero .hs {
+    animation: none !important;
+  }
+}
+
+/*
+ * REVIEWSCROLLER — automatisch en oneindig (zie ReviewKaart.tsx).
+ * Twee identieke lijsten achter elkaar: na één lijst springt de baan onzichtbaar terug.
+ * Horizontaal, van rechts naar links, over de volle breedte van de hero.
+ */
+.review-scroller {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+.review-scroller-baan {
+  display: flex;
+  width: max-content;
+  animation: review-horizontaal var(--duur, 40s) linear infinite;
+}
+.review-scroller-lijst {
+  display: flex;
+  gap: 0.75rem;
+  padding-right: 0.75rem;
+}
+.review-scroller-item {
+  width: min(20rem, 78vw);
+}
+/* Op de foto in de hero: smallere kaarten, randen vervagen binnen de foto */
+.review-scroller-compact {
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.review-scroller-compact .review-scroller-item {
+  width: min(14.5rem, 68vw);
+}
+.review-scroller:hover .review-scroller-baan,
+.review-scroller:focus-within .review-scroller-baan,
+.review-scroller:has(dialog[open]) .review-scroller-baan {
+  animation-play-state: paused;
+}
+@keyframes review-horizontaal {
+  to { translate: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-scroller { overflow: auto; }
+  .review-scroller-baan { animation: none; }
+  .review-scroller-lijst[aria-hidden] { display: none; }
+}
+
+/* ——— SAMENVATTING ("Om Cartist samen te vatten"): zie Samenvatting.tsx ——— */
+.samenvatting {
+  overflow-x: clip; /* de wagen rijdt rechts weg uit beeld (clip houdt sticky werkend) */
+}
+.samenvatting[data-pin] .samenvatting-podium {
+  position: sticky;
+  top: var(--pin-top, 0px);
+}
+.samenvatting-kortom .kortom-woord {
+  transform-origin: 0 0;
+}
+.samenvatting-knop {
+  transform-origin: 50% 0;
+}
+/* Onzichtbare meetversie van de grote "Kortom"-opstelling */
+.kortom-maat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Tot de wagen passeert, staan de letters en het icoon "plat" (ze groeien uit de ondergrond) */
+.samenvatting[data-rit] :is(.usp-letter, .usp-icoon) {
+  transform: translateY(30%) scaleY(0);
+}
+.usp-letter,
+.usp-icoon {
+  transform-origin: 50% 100%;
+}
+/* De baan van de wagen over een tekstregel (aangemaakt door Samenvatting.tsx) */
+.usp-baan {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.usp-auto {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  transform: translateX(-100%);
+  will-change: transform;
+}
+.usp-auto-sjabloon {
+  display: none;
+}
+/* Lijn in de Cartist-kleuren tussen de USP's */
+.usp-streep {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-vermiljoen) 0 2.5rem,
+    #111 2.5rem 5rem,
+    var(--color-kobalt) 5rem 7.5rem,
+    var(--color-cyaan) 7.5rem 10rem
+  );
+}
+.usp-auto.rijdt .usp-wiel {
+  animation: usp-wiel 0.35s linear infinite;
+}
+@keyframes usp-wiel {
+  to { transform: rotate(360deg); }
+}
+/*
+ * "Kortom": letter per letter zwart → kobalt → rood → lichtblauw → zwart, los van het scrollen.
+ * De kleurgolf staat klaar (gepauzeerd) en is via filter: brightness(0) volledig zwart. Zodra "Kortom" begint te
+ * groeien (.kleur), loopt de golf en vloeit de tekst in 1,2 s geleidelijk van zwart naar de kleuren (geen sprong).
+ * Terug omhoog: de golf bevriest en de tekst vloeit even zacht terug naar zwart.
+ */
+.samenvatting-kortom {
+  filter: brightness(0);
+  transition: filter 1.2s ease;
+}
+.samenvatting-kortom.kleur {
+  filter: brightness(1);
+}
+.samenvatting-kortom .kortom-letter {
+  animation: kortom-kleur 4s linear infinite paused;
+  /* Negatief voor elke letter: de golf is meteen volop bezig (van lichtblauw vooraan tot kobalt achteraan) */
+  animation-delay: calc(var(--i) * 80ms - 3s);
+}
+.samenvatting-kortom.kleur .kortom-letter {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .samenvatting-kortom { filter: none; }
+  .samenvatting-kortom .kortom-letter { animation: none; }
+}
+@keyframes kortom-kleur {
+  0%, 100% { color: #000; }
+  25% { color: var(--color-kobalt); }
+  50% { color: var(--color-vermiljoen); }
+  75% { color: var(--color-cyaan); }
+}
+
+/* ——— FORMULIERSECTIE (homepagina): donkerblauw, luxueus ——— */
+.formulier-sectie {
+  background:
+    radial-gradient(ellipse 55% 60% at 0% 0%, rgb(50 79 155 / 0.5), transparent 70%),
+    radial-gradient(ellipse 45% 50% at 100% 100%, rgb(17 155 217 / 0.16), transparent 70%),
+    linear-gradient(180deg, #0a1430 0%, #0f1b3d 55%, #0a1430 100%);
+}
+/* Fijne lichtlijn bovenaan (overgang met de witte sectie erboven) */
+.formulier-sectie::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.25), transparent);
+}
+.formulier-contact {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02));
+  padding: 0.875rem 1rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+a.formulier-contact:hover {
+  border-color: rgb(255 255 255 / 0.3);
+  background-color: rgb(255 255 255 / 0.05);
+}
+.formulier-contact-icoon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-kobalt);
+}
+
+/* ——— FOTOHERO (andere pagina's): zelfde leesbaarheid als de homepagina ——— */
+.foto-hero-waas {
+  background:
+    linear-gradient(0deg, rgb(0 0 0 / 0.65) 0%, transparent 45%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.1) 100%);
+}
+@media (max-width: 63.99rem) {
+  .foto-hero-waas {
+    background: linear-gradient(0deg, rgb(0 0 0 / 0.75) 0%, rgb(0 0 0 / 0.5) 60%, rgb(0 0 0 / 0.35) 100%);
+  }
+}
+/* Donkerblauwe kaart (afsluitende oproep, "niet gevonden", …) */
+.afsluiter {
+  background:
+    radial-gradient(ellipse 70% 120% at 0% 0%, rgb(50 79 155 / 0.6), transparent 70%),
+    linear-gradient(145deg, #13214a, #0a1430);
+  box-shadow: 0 40px 70px -45px rgb(10 20 48 / 0.7);
+}
+/* Glazen kaart op een donkere achtergrond (kwaliteitslabel, cijfers) */
+.glas-kaart {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ——— FAQ: accordeon in premium kaarten (zie Faq.tsx) ——— */
+.faq-sectie {
+  background:
+    radial-gradient(ellipse 50% 60% at 100% 0%, rgb(50 79 155 / 0.07), transparent 70%),
+    var(--color-papier);
+}
+.faq-kaart {
+  border: 1px solid var(--color-lijn);
+  border-radius: 1.25rem;
+  background: #fff;
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+.faq-kaart:hover {
+  border-color: #bfc3c9;
+}
+.faq-kaart.faq-open {
+  border-color: rgb(50 79 155 / 0.35);
+  box-shadow: 0 30px 60px -36px rgb(15 27 61 / 0.45);
+}
+.faq-nummer {
+  flex-shrink: 0;
+  width: 1.75rem;
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--color-tekst-2);
+  transition: color 0.3s;
+}
+.faq-open .faq-nummer {
+  color: var(--color-vermiljoen);
+}
+/* Plus-icoon in een cirkel; open: wordt een min en kleurt donkerblauw */
+.faq-icoon {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-lijn);
+  border-radius: 999px;
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.faq-open .faq-icoon {
+  border-color: #0f1b3d;
+  background: #0f1b3d;
+}
+.faq-icoon-lijn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.875rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #000;
+  translate: -50% -50%;
+  transition:
+    rotate 0.35s cubic-bezier(0.65, 0, 0.35, 1),
+    background-color 0.3s;
+}
+.faq-icoon-lijn-staand {
+  rotate: 90deg;
+}
+.faq-open .faq-icoon-lijn {
+  background: #fff;
+}
+.faq-open .faq-icoon-lijn-staand {
+  rotate: 0deg;
+}
+/* Vloeiend open en dicht: de rij groeit van 0 naar de hoogte van het antwoord */
+.faq-paneel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.faq-open .faq-paneel {
+  grid-template-rows: 1fr;
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-paneel,
+  .faq-icoon-lijn { transition: none; }
+}
+
+/* ——— FOOTER (zie Footer.tsx) ——— */
+.footer {
+  background: #000; /* zwart, net als het menu */
+}
+.footer-link {
+  color: rgb(255 255 255 / 0.8);
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 5px;
+  transition:
+    color 0.2s,
+    text-decoration-color 0.2s;
+}
+.footer-link:hover {
+  color: #fff;
+  text-decoration-color: currentColor;
+}
+/* De wagen rijdt af en toe over de lijn in de Cartist-kleuren (van links naar rechts, buiten beeld) */
+.footer-auto {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  width: 7.5rem;
+  height: calc(7.5rem * 298 / 1100);
+  translate: -8rem 0;
+  animation: footer-rit 14s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.footer-wiel {
+  animation: usp-wiel 0.35s linear infinite;
+}
+@keyframes footer-rit {
+  0%, 15% { translate: -8rem 0; }
+  55%, 100% { translate: calc(100vw + 1rem) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-auto { display: none; }
+}
+
+/* ——— KLEMBORD (contactformulier homepagina, zie KlembordFormulier.tsx) ——— */
+.klembord {
+  border-radius: 1.75rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.14), transparent 45%),
+    linear-gradient(160deg, #3a58a8 0%, #263f86 55%, #1c3070 100%);
+  padding: 3.25rem 0.875rem 0.875rem;
+  box-shadow:
+    0 50px 90px -40px rgb(0 0 0 / 0.75),
+    inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+@media (min-width: 640px) {
+  .klembord { padding: 3.75rem 1.25rem 1.25rem; }
+}
+/* Metalen klem bovenaan */
+.klembord-klem {
+  position: absolute;
+  top: -0.875rem;
+  left: 50%;
+  width: min(44%, 12rem);
+  height: 3.5rem;
+  translate: -50% 0;
+  border-radius: 1rem 1rem 0.75rem 0.75rem;
+  background: linear-gradient(180deg, #f3f5f8 0%, #c4cad2 55%, #8e97a2 100%);
+  box-shadow: 0 6px 10px -4px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+.klembord-klem-gat {
+  position: absolute;
+  top: 0.6rem;
+  left: 50%;
+  width: 34%;
+  height: 0.7rem;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: #0c1735; /* het gat toont de donkerblauwe sectie */
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.45);
+}
+/* Velden op het klembord: zacht grijs vlak; bij focus wit met kobaltblauwe rand en gloed; ingevuld = wit met lijn */
+.kveld-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  color: #1d2330;
+}
+.kveld-optioneel {
+  font-weight: 500;
+  color: var(--color-tekst-2);
+}
+.kveld {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #e6e8ec;
+  border-radius: 0.875rem;
+  background: #f5f6f8;
+  color: #0b0f17;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.kveld::placeholder { color: #a6acb5; opacity: 1; }
+.kveld:hover { border-color: #cdd3db; }
+.kveld:not(:placeholder-shown) {
+  background: #fff;
+  border-color: #dfe2e7;
+}
+.kveld:focus,
+.kveld:focus-visible,
+.kveld[aria-expanded="true"] {
+  background: #fff;
+  border-color: var(--color-kobalt);
+  box-shadow: 0 0 0 4px rgb(50 79 155 / 0.13);
+}
+.kveld:user-invalid,
+.kveld[aria-invalid="true"] {
+  border-color: var(--color-fout);
+  box-shadow: 0 0 0 4px rgb(161 41 30 / 0.1);
+}
+/* Automatisch invullen door de browser: geen gele/blauwe achtergrond */
+.kveld:-webkit-autofill,
+.kveld:-webkit-autofill:hover,
+.kveld:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0b0f17;
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  caret-color: #0b0f17;
+  transition: background-color 9999s ease 0s;
+}
+.kveld-tekst {
+  min-height: 7.5rem;
+  resize: none;
+}
+/* Keuzelijst (Keuzelijst.tsx) */
+.kveld-knop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  text-align: left;
+  background: #fff;
+  border-color: #dfe2e7;
+}
+.kveld-knop.kveld-leeg {
+  background: #f5f6f8;
+  border-color: #e6e8ec;
+  color: #a6acb5;
+}
+.kveld-knop.kveld-leeg:hover { border-color: #cdd3db; }
+.kveld-pijl {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  color: #6b7280;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s;
+}
+.kveld-knop[aria-expanded="true"] .kveld-pijl {
+  transform: rotate(180deg);
+  color: var(--color-kobalt);
+}
+.kveld-lijst {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  right: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.375rem;
+  border: 1px solid #e6e8ec;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 24px 48px -18px rgb(12 23 53 / 0.35), 0 2px 6px rgb(12 23 53 / 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top center;
+  transition: opacity 0.18s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.25s;
+}
+.kveld-lijst[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.18s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+.kveld-optie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.875rem;
+  border-radius: 0.625rem;
+  cursor: pointer;
+  color: #1d2330;
+  font-size: 0.9375rem;
+  line-height: 1.35rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.kveld-optie[data-actief] { background: #f1f3f8; }
+.kveld-optie[aria-selected="true"] {
+  color: var(--color-kobalt);
+  font-weight: 650;
+}
+.kveld-vink {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kveld-optie[aria-selected="true"] .kveld-vink {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kveld-lijst, .kveld-pijl, .kveld-vink { transition: none; }
+}
+/* Papier */
+.klembord-blad {
+  /* Wit blad in een donkere sectie: de lichte waarden terugzetten (tekst, focuslijn, foutmelding) */
+  --kleur-tekst-2: var(--color-tekst-2);
+  --kleur-lijn: var(--color-lijn);
+  --kleur-fout: var(--color-fout);
+  --kleur-focus: #000;
+  color: #000;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 1.5rem 1.25rem 1.75rem;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 8px 18px -12px rgb(0 0 0 / 0.35);
+}
+@media (min-width: 640px) {
+  .klembord-blad { padding: 2rem 2rem 2.25rem; }
+}
+/* Map (manilla) waarin het klembord schuift */
+.klembord-map-achter,
+.klembord-map-voor {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 0.6rem;
+}
+.klembord-map-achter {
+  z-index: 1;
+  background: #c99a4f;
+}
+.klembord-map-achter::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 8%;
+  width: 36%;
+  height: 0.9rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: #c99a4f;
+}
+.klembord-map-voor {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #e8c27c, #dcb06a);
+  box-shadow: 0 -2px 6px -2px rgb(0 0 0 / 0.25);
+}
+/* De wagen die de map wegbrengt (staat links buiten beeld tot ze binnenrijdt) */
+.klembord-auto {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  visibility: hidden;
+}
+.klembord-auto[style] {
+  visibility: visible;
+}
+.klembord-auto.rijdt .usp-wiel {
+  animation: usp-wiel 0.3s linear infinite;
+}
+.klembord-bedankt {
+  animation: klembord-bedankt 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes klembord-bedankt {
+  from { opacity: 0; translate: 0 18px; }
+}
+
+/* ——— USP-BANNER: loopband van rechts naar links, met een draaiend beeldmerk naast elke USP ——— */
+.usp-banner-baan {
+  animation: usp-band 45s linear infinite;
+  will-change: transform;
+}
+@keyframes usp-band {
+  to { transform: translateX(-50%); }
+}
+.usp-banner-logo {
+  animation: usp-logo-draaien var(--usp-draai) linear infinite;
+}
+.usp-banner {
+  --usp-draai: 3s; /* één toer van het logo; de tekstkleur volgt hetzelfde ritme */
+}
+/*
+ * Tekstkleur = de kleur van het deeltje van de ring dat naar de tekst (rechts) wijst. De ring draait met de klok
+ * mee; elk deeltje wijst een kwart toer naar de tekst: zwart (rond 0°), kobalt (90°), lichtblauw (180°), rood (270°).
+ * Zolang een deeltje naar de tekst wijst, blijft de kleur staan; aan de grens (45°, 135°, …) vloeit ze kort over
+ * naar de volgende. De wissel loopt in een heel korte golf van het logo door de tekst.
+ */
+.usp-banner-letter {
+  animation: usp-banner-kleur var(--usp-draai) linear infinite;
+  /* Heel korte golf: ook de laatste letter wisselt nog terwijl de grens tussen twee deeltjes naar de tekst wijst */
+  animation-delay: calc(var(--i) * 4ms);
+}
+@keyframes usp-banner-kleur {
+  0%, 11.5%, 88.5%, 100% { color: #000; }
+  13.5%, 36.5% { color: var(--color-kobalt); }
+  38.5%, 61.5% { color: var(--color-cyaan); }
+  63.5%, 86.5% { color: var(--color-vermiljoen); }
+}
+
+@keyframes usp-logo-draaien {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .usp-banner-baan,
+  .usp-banner-logo,
+  .usp-banner-letter { animation: none; }
+}
+
+/* Popup met de volledige review */
+.review-dialoog::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+
+/* ============================================================
+ * AANBODCARROUSEL (homepagina, onder de hero)
+ * --o = afstand van de dia tot het midden (in dia's, negatief = links), --a = |--o|.
+ * Beide worden per frame gezet door AanbodCarrousel.tsx; alle beweging volgt hieruit.
+ * ============================================================ */
+.ac-buhne {
+  --stap: 0.9; /* afstand tussen twee wagens, als deel van de breedte */
+  /* breedte van het renderkader (1600 × 600); de wagen zelf vult in zijaanzicht ± 82 % daarvan */
+  --wagen: 100%;
+  --teken-onder: 37%; /* gsm: model boven de wagen, anders verdwijnt het erachter */
+  height: 34rem;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (min-width: 40rem) {
+  .ac-buhne { --stap: 0.7; --wagen: 72%; --teken-onder: 32%; height: 38rem; }
+}
+@media (min-width: 64rem) {
+  .ac-buhne { --stap: 0.62; --wagen: min(54%, 58rem); --teken-onder: 27%; height: clamp(38rem, 82svh, 48rem); }
+}
+.ac-sleepbaar { cursor: grab; }
+.ac-bezig { cursor: grabbing; }
+@media (pointer: fine) {
+  .ac-sleepbaar { cursor: none; }
+  .ac-sleepbaar a, .ac-sleepbaar button { cursor: pointer; }
+}
+
+.ac-dia {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Infokaart links van de wagen (desktop): vervaagt en schuift licht mee tijdens het doorschuiven */
+.ac-info {
+  z-index: 3;
+  opacity: clamp(0, calc(1 - var(--a) * 2.6), 1);
+  translate: calc(var(--o) * -40px) 0;
+}
+/* Lichtblauw (cyaan) met een premium, doorschijnend glasvlak */
+.ac-infokaart {
+  background: linear-gradient(135deg, rgb(17 155 217 / 0.24), rgb(17 155 217 / 0.08) 60%, rgb(255 255 255 / 0.25));
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow:
+    0 24px 50px -24px rgb(17 155 217 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* Podium: schuift per dia één --stap op */
+.ac-podium {
+  position: absolute;
+  inset: 0;
+  will-change: translate; /* eigen compositielaag: schuiven zonder hertekenen */
+  translate: calc(var(--o) * var(--stap) * 100%) 0;
+}
+
+/* Model ("118i", "330e", "i3"): groot, wit op papierwit, rechts van het midden, met parallax achter de wagen */
+.ac-teken {
+  position: absolute;
+  left: 50%;
+  bottom: var(--teken-onder); /* zie .ac-buhne */
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(6rem, 25vw, 21rem);
+  line-height: 0.8;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  color: #fff;
+  translate: calc(-36% + var(--o) * -18vw) 0;
+  will-change: translate, opacity;
+  opacity: clamp(0, calc(1 - var(--a) * 1.5), 1);
+}
+
+/*
+ * De wagen: het draaien zelf zit in de frames van de 3D-render (zie AanbodCarrousel.tsx).
+ * Het renderkader heeft onder de wielen ± 13 % lege ruimte; die schuift hier weg, zodat de wielen op 20 % staan.
+ */
+.ac-wagen {
+  position: absolute;
+  left: 50%;
+  bottom: 20%;
+  width: var(--wagen);
+  aspect-ratio: 1600 / 600;
+  transform-origin: 50% 87%;
+  transform: translate(-50%, 13%) scale(calc(1 - var(--a) * 0.12));
+  will-change: transform; /* de schaduw (blur) wordt zo niet elk frame opnieuw berekend */
+}
+@media (min-width: 64rem) {
+  /* Desktop: wagen en model iets rechts van het midden, vrij van de infokaart links */
+  .ac-wagen { bottom: 17%; left: 56%; }
+  .ac-teken { left: 56%; }
+}
+.ac-terugval,
+.ac-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.ac-wagen:has(.ac-canvas[data-klaar]) .ac-terugval { visibility: hidden; }
+/* Schaduw onder de wielen: smaller naarmate de wagen meer van voren of van achteren te zien is */
+.ac-schaduw {
+  position: absolute;
+  inset-inline: min(27%, calc(8% + var(--a) * 12%));
+  bottom: 8%;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.1) 60%, transparent);
+  filter: blur(6px);
+}
+
+/* "Sleep"-bolletje */
+.ac-sleep {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: none;
+}
+@media (pointer: fine) {
+  .ac-sleep { display: block; }
+}
+.ac-sleep span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: -2.25rem 0 0 -2.25rem;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  transition: scale 0.2s ease, opacity 0.2s ease;
+}
+.ac-sleep[data-zichtbaar="nee"] span { scale: 0.4; opacity: 0; }
+.ac-bezig .ac-sleep span { scale: 0.82; }
+
+/* ——— ALPINA-HERO (onderhoudpagina, zie AlpinaHero.tsx) ——— */
+/* De hero blijft staan (sticky) terwijl je scrolt; de scrollafstand bepaalt de draai van 0° tot 360°. */
+.alpina-hero {
+  height: 260svh;
+  background: #0d0d11;
+}
+main > .alpina-hero.vlak-donker:first-child {
+  padding-top: 0; /* de header ligt over de hero */
+}
+@media (min-width: 1024px) {
+  .alpina-hero { height: 320svh; }
+}
+.alpina-plak {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.alpina-doek {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom; /* horizontaal vegen = draaien, verticaal = scrollen */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.alpina-waas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(13 13 17 / 0.7) 0%, transparent 18%),
+    linear-gradient(0deg, #0d0d11 0%, rgb(13 13 17 / 0.92) 5%, rgb(13 13 17 / 0.55) 22%, transparent 42%);
+}
+@media (min-width: 1024px) {
+  .alpina-waas {
+    background:
+      linear-gradient(180deg, rgb(13 13 17 / 0.7) 0%, transparent 18%),
+      /* onderaan volledig donker: sluit naadloos aan op de reviews eronder */
+      linear-gradient(0deg, #0d0d11 0%, rgb(13 13 17 / 0.9) 6%, rgb(13 13 17 / 0.45) 26%, transparent 45%),
+      linear-gradient(270deg, rgb(13 13 17 / 0.55) 0%, transparent 32%);
+  }
+}
+.alpina-doek.sleept { cursor: grabbing; }
+/* Gradenteller: 0° … 360° met een balk */
+.alpina-graden {
+  pointer-events: none;
+  position: absolute;
+  top: 6rem;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 640px) {
+  .alpina-graden { left: 2rem; right: auto; top: 7rem; }
+}
+@media (min-width: 1024px) {
+  .alpina-graden { left: max(2rem, calc((100vw - 80rem) / 2 + 2rem)); top: 8rem; }
+}
+.alpina-graden-getal {
+  min-width: 4.2ch;
+  font-family: var(--font-display);
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1;
+}
+@media (min-width: 1024px) {
+  .alpina-graden-getal { font-size: 3.25rem; }
+}
+.alpina-graden-baan {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  max-width: 14rem;
+  min-width: 6rem;
+  background: rgb(255 255 255 / 0.22);
+  overflow: hidden;
+}
+.alpina-graden-balk {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--color-vermiljoen), var(--color-kobalt) 55%, #6ec1e4);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.alpina-graden-eind {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  color: rgb(255 255 255 / 0.7);
+}
+/* Reusachtige titel: schuift enkel mee met de scroll (--x wordt gezet in AlpinaHero) */
+.alpina-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.25rem;
+  overflow: hidden;
+  pointer-events: none;
+  padding: 0 1rem;
+  font-family: var(--font-display);
+  --band: clamp(4.5rem, 19vw, 13rem);
+  font-size: var(--band);
+  font-stretch: 62%;
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  color: #fff;
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  .alpina-band { padding: 0 2rem; bottom: 2rem; }
+}
+@media (min-width: 1024px) {
+  .alpina-band { --band: clamp(7rem, 12.5vw, 13rem); padding: 0 max(2rem, calc((100vw - 80rem) / 2 + 2rem)); bottom: 2.25rem; }
+}
+.alpina-band-tekst {
+  display: inline-grid;
+  width: max-content; /* nooit krimpen: de volledige titel bepaalt hoe ver de band schuift */
+  grid-template-columns: auto auto;
+  align-items: center;
+  transform: translate3d(var(--x, 0px), 0, 0);
+  will-change: transform;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.45);
+}
+/* Cartist-strepen vóór de titel */
+.alpina-titel-strepen {
+  grid-row: 2;
+  grid-column: 1;
+  width: 0.62em;
+  height: 0.5em;
+  margin-right: 0.22em;
+  /* optisch midden van de hoofdletters */
+  translate: 0 -0.02em;
+}
+/* Titel woord per woord, met wat meer ruimte tussen de woorden (leesbaarder in de smalle letter) */
+.alpina-titel {
+  grid-row: 2;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  column-gap: 0.28em;
+}
+.alpina-titel > * {
+  flex-shrink: 0;
+}
+/* BMW- en MINI-logo in plaats van de merknaam, op de hoogte van de hoofdletters */
+.alpina-merklogo {
+  flex-shrink: 0;
+  display: block;
+}
+.alpina-merklogo img {
+  display: block;
+  height: 100%;
+  width: auto;
+  -webkit-user-drag: none;
+}
+.alpina-merklogo-bmw { height: 0.82em; translate: 0 -0.03em; }
+.alpina-merklogo-mini { height: 0.72em; translate: 0 -0.03em; }
+/* Eyebrow: klein, boven de titel, links uitgelijnd op de bovenkant van de J */
+.alpina-eyebrow {
+  grid-row: 1;
+  grid-column: 2;
+  /* de bovenkant van de J (de staander) begint ± 0,115 em rechts van de krul onderaan */
+  margin: 0 0 0.9rem calc(var(--band) * 0.115);
+  font-family: var(--font-sans);
+  font-size: clamp(0.8125rem, 1.15vw, 1.0625rem);
+  font-stretch: 100%;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.9);
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+}
+
+/* Kaart */
+.alpina-kaart-plaats {
+  position: absolute;
+  z-index: 2;
+  right: max(2rem, calc((100vw - 80rem) / 2 + 2rem));
+  top: 50%;
+  translate: 0 -62%;
+  width: 21rem;
+}
+@media (min-width: 1280px) {
+  .alpina-kaart-plaats { width: 25rem; }
+}
+.alpina-kaart {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1.25rem;
+  /* Geen backdrop-filter: het canvas eronder wordt bij elk beeld van de draai opnieuw getekend, waardoor de browser
+     de vervaging bij elk beeld opnieuw moest berekenen (haperen). Iets dekkender vlak = hetzelfde uitzicht. */
+  background: linear-gradient(160deg, rgb(30 31 40 / 0.92), rgb(13 13 17 / 0.9));
+  padding: 1.75rem;
+  color: #fff;
+  box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+@media (min-width: 640px) {
+  .alpina-kaart { padding: 2rem; }
+}
+.alpina-kaart-titel {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+@media (min-width: 1024px) {
+  .alpina-kaart-titel { font-size: 2rem; }
+}
+.alpina-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  padding: 0.4rem 0.8rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+/* Blauw glas (reviewbanner onderhoudpagina, Google-badge) */
+.review-glas {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.14), transparent 55%),
+    linear-gradient(160deg, rgb(58 88 168 / 0.55), rgb(28 48 112 / 0.45));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* Versleepbare reviewbanner (ReviewScroller sleepbaar): JavaScript beweegt de lijst */
+.review-scroller-sleep {
+  cursor: grab;
+  touch-action: pan-y; /* verticaal scrollen blijft werken, horizontaal = slepen */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.review-scroller-sleep .review-scroller-baan {
+  animation: none;
+  will-change: transform;
+}
+.review-scroller-sleep.sleept {
+  cursor: grabbing;
+}
+.review-scroller-sleep.sleept a,
+.review-scroller-sleep.sleept button {
+  pointer-events: none;
+}
+.review-scroller-sleep img {
+  -webkit-user-drag: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-scroller-sleep { overflow: hidden; }
+  .review-scroller-sleep .review-scroller-lijst[aria-hidden] { display: flex; }
+}
+
+
+/*
+ * (Staat bewust achteraan: overschrijft de desktopregels hierboven.)
+ * GSM EN TABLET (tot 1023 px): de titel blijft één lijn die meeschuift met de scroll (zoals op desktop);
+ * de gradenteller is klein (linksboven); de kaart staat compact rechtsboven, net boven de wagen (zie AlpinaHero).
+ */
+@media (max-width: 1023px) {
+  .alpina-hero { height: 400svh; } /* rustige draai: 360° over ± 3 schermhoogtes */
+  .alpina-band { --band: clamp(3.25rem, 15vw, 7rem); bottom: max(3.5rem, 7svh); } /* niet tegen de onderrand */
+  .alpina-eyebrow { margin-bottom: 0.5rem; }
+  .alpina-graden { top: 5.5rem; left: 1rem; right: auto; gap: 0.5rem; }
+  .alpina-graden-getal { font-size: 1.125rem; min-width: 3.4ch; }
+  .alpina-graden-baan { min-width: 3.5rem; max-width: 4.5rem; height: 1.5px; }
+  .alpina-graden-eind { font-size: 0.625rem; }
+  /* Kaart rechtsboven, boven de wagen (een kleine overlap met de wagen mag) */
+  .alpina-kaart-plaats {
+    left: auto;
+    right: 1rem;
+    top: 7.25rem; /* onder de gradenteller */
+    translate: none;
+    width: min(15.5rem, 64vw);
+  }
+  .alpina-kaart { padding: 0.9rem 1rem 1rem; border-radius: 1rem; }
+  .alpina-chip { font-size: 0.5625rem; padding: 0.25rem 0.55rem; gap: 0.35rem; }
+  .alpina-kaart-titel { margin-top: 0.6rem; font-size: 1.0625rem; line-height: 1.2; }
+  .alpina-kaart .t-intro { margin-top: 0.4rem; font-size: 0.8125rem; line-height: 1.15rem; }
+  .alpina-kaart-knop { margin-top: 0.8rem; transform: scale(0.82); transform-origin: left center; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .alpina-graden { left: 2rem; }
+  .alpina-kaart-plaats { right: 2rem; top: 7.5rem; width: 18rem; }
+}
+/* Gsm liggend (laag scherm): titel kleiner onderaan, teller hoger */
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  .alpina-band { --band: clamp(2.25rem, 15svh, 5rem); bottom: 0.75rem; }
+  .alpina-eyebrow { margin-bottom: 0.4rem; }
+  .alpina-graden { top: 5.25rem; }
+  .alpina-kaart-plaats { left: auto; right: 1rem; top: 5.25rem; width: 14rem; }
+}
+/* Korte gsm (bv. 375 × 667): kaart compacter zodat de wagen ertussen past */
+@media (max-width: 1023px) and (max-height: 720px) and (max-aspect-ratio: 6/5) {
+  .alpina-chip { display: none; }
+  .alpina-kaart { padding: 0.75rem 0.9rem 0.8rem; }
+  .alpina-kaart-titel { margin-top: 0; font-size: 1rem; }
+  .alpina-kaart .t-intro { font-size: 0.75rem; line-height: 1.05rem; }
+  .alpina-kaart-knop { margin-top: 0.55rem; transform: scale(0.76); }
+  .alpina-kaart-plaats { top: 6.9rem; }
+}
+
+/*
+ * Reviews onder de Alpina-hero: begint in exact hetzelfde zwart als de onderrand van de hero en loopt over een lange
+ * afstand (zachte curve: geen zichtbare rand) over in het blauw; onderaan blijft ze blauw (#0a1430).
+ */
+.garage-reviews {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 60%, rgb(50 79 155 / 0.42), transparent 70%),
+    linear-gradient(
+      180deg,
+      #0d0d11 0%,
+      #0d0e15 8%,
+      #0d1019 16%,
+      #0d1220 26%,
+      #0e1628 38%,
+      #0f1a33 52%,
+      #0f1b3d 68%,
+      #0a1430 100%
+    );
+}
+/*
+ * Sectie onder de reviews ("Te vaak zien we nog DDT…"): begint in hetzelfde blauw als de onderrand van de reviews
+ * en loopt zacht over in het zwart.
+ */
+.ddt-overgang {
+  background: linear-gradient(
+    180deg,
+    #0a1430 0px,
+    #08112a 2.5rem,
+    #060c20 5rem,
+    #040816 8rem,
+    #02040b 11rem,
+    #010103 14rem,
+    #000 17rem
+  );
+}
+
+/* ============================================================
+   AANBOD-HERO — beginbeeld + zoom uit de beeldreeks "Hero Aanbod" (canvas, frames per scroll),
+   daarna het statement met de glazen blauwe USP-kaarten. Zie AanbodHero.tsx.
+   ============================================================ */
+main > .aanbod-hero.vlak-donker:first-child {
+  padding-top: 0; /* de header ligt over de hero */
+}
+.aanbod-hero {
+  position: relative;
+  background: #000;
+  color: #fff;
+  /* scrollruimte voor de zoom, het statement en de USP-kaarten (de finale speelt automatisch; zie SCROLL_EINDE) */
+  height: 525svh;
+}
+.aanbod-plak {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: #000;
+}
+
+/* Beeld: eerste frame als <picture> (meteen zichtbaar, ook zonder JavaScript), het canvas tekent erover */
+.aanbod-beeld,
+.aanbod-beeld img,
+.aanbod-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.aanbod-beeld img {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+.aanbod-canvas {
+  z-index: 1;
+  display: block;
+}
+/* Zachte donkere rand boven (titel) en onder (zinnetje), zodat de tekst altijd leesbaar blijft */
+.aanbod-waas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(#000 0%, rgb(0 0 0 / 0.55) 14%, transparent 30%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.75) 0%, transparent 18%);
+}
+
+/* Titel: rank en licht, gecentreerd boven de wagens */
+.aanbod-kop {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  top: clamp(5.75rem, 12.5svh, 8.5rem);
+  z-index: 3;
+  text-align: center;
+  will-change: transform, opacity;
+}
+/* Zelfde typografie als de homepagina-hero (t-h1) */
+.aanbod-titel {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 1rem + 4vw, 4rem);
+  line-height: clamp(2.75rem, 1.25rem + 4vw, 4.25rem);
+  font-weight: 700;
+  font-stretch: 96%;
+  letter-spacing: -0.03em;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.7);
+}
+.aanbod-regel {
+  display: block;
+}
+.aanbod-woord {
+  display: inline-block;
+  margin: 0 0.1em;
+  animation: aanbod-woord 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(0.15s + var(--i, 0) * 0.12s);
+}
+
+/* Onderaan: klein zinnetje */
+.aanbod-onder {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  will-change: transform, opacity;
+}
+/* Zelfde typografie als de bodytekst van de homepagina-hero (t-intro) */
+.aanbod-voet {
+  max-width: 46rem;
+  margin: 0 auto clamp(1.75rem, 5svh, 3rem);
+  padding: 0 1rem;
+  text-align: center;
+  font-size: clamp(1.25rem, 1.125rem + 0.333vw, 1.375rem);
+  line-height: clamp(1.75rem, 1.5rem + 0.667vw, 2rem);
+  font-weight: 450;
+  color: rgb(255 255 255 / 0.9);
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.8);
+  animation: aanbod-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.8s both;
+}
+
+@keyframes aanbod-in {
+  from { opacity: 0; transform: translateY(0.75rem); }
+}
+@keyframes aanbod-woord {
+  from { opacity: 0; filter: blur(14px); transform: translateY(0.18em); }
+}
+
+/* ——— Na de zoom ——— */
+/* Zachte blauwe gloed achter het statement */
+.aanbod-gloed {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 50%, rgb(28 52 130 / 0.38), transparent 70%),
+    radial-gradient(ellipse 30% 26% at 50% 50%, rgb(58 96 200 / 0.18), transparent 70%);
+}
+/* USP-kaarten: glazen blauwe kaart met icoon (posities via JS) */
+.aanbod-usps {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 6;
+}
+.aanbod-usp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: max-content;
+  max-width: 26rem;
+  padding: 0.85rem 1.15rem 0.85rem 0.85rem;
+  border-radius: 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+.aanbod-usp-icoon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+.aanbod-statement {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  top: 50%;
+  z-index: 7;
+  translate: 0 -50%;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4.2vw, 4.25rem);
+  font-weight: 300;
+  font-stretch: 62%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+.aanbod-statement span {
+  display: block;
+}
+
+/* Staand scherm (gsm, tablet) */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .aanbod-hero { height: 440svh; }
+  .aanbod-kop { top: clamp(6.25rem, 14svh, 9rem); }
+  .aanbod-voet { margin-bottom: 2rem; }
+  .aanbod-statement { top: 30%; }
+  .aanbod-usp { width: min(21rem, calc(100vw - 2rem)); font-size: 0.875rem; padding: 0.7rem 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aanbod-woord,
+  .aanbod-voet { animation: none; }
+  /* Geen scrollreeks: het beginbeeld en de kaarten eronder */
+  .aanbod-hero { height: auto; }
+  .aanbod-plak { position: relative; height: auto; }
+  .aanbod-beeld,
+  .aanbod-waas { bottom: auto; height: 100svh; }
+  .aanbod-onder { bottom: auto; top: calc(100svh - 6rem); }
+  .aanbod-canvas,
+  .aanbod-gloed,
+  .aanbod-statement { display: none; }
+  .aanbod-usps {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 100svh;
+    padding: 2rem 1rem 3rem;
+  }
+  .aanbod-usp { position: relative; visibility: visible; }
+}
+
+/* ——— SCROLL-WIJZER (hero's van aanbod en onderhoud) ——— */
+.scroll-wijzer {
+  position: absolute;
+  left: 50%;
+  bottom: 0.75rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  translate: -50% 0;
+  color: rgb(255 255 255 / 0.85);
+  pointer-events: none;
+  transition: opacity 0.5s ease, translate 0.5s ease;
+  animation: scroll-wijzer-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 1.4s both;
+}
+.scroll-wijzer.is-weg {
+  opacity: 0;
+  translate: -50% 0.5rem;
+}
+.scroll-wijzer-muis {
+  position: relative;
+  width: 1.25rem;
+  height: 1.95rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.7rem;
+}
+.scroll-wijzer-bol {
+  position: absolute;
+  left: 50%;
+  top: 0.35rem;
+  width: 0.25rem;
+  height: 0.4rem;
+  margin-left: -0.125rem;
+  border-radius: 0.2rem;
+  background: currentColor;
+  animation: scroll-wijzer-bol 1.8s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.scroll-wijzer-tekst {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+@keyframes scroll-wijzer-bol {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  70% { opacity: 1; transform: translateY(0.65rem); }
+  100% { opacity: 0; transform: translateY(0.75rem); }
+}
+@keyframes scroll-wijzer-in {
+  from { opacity: 0; }
+}
+/* Aanraakschermen: vinger die naar boven veegt i.p.v. het muisje */
+.scroll-wijzer-veeg,
+.scroll-wijzer-tekst-veeg { display: none; }
+.scroll-wijzer-veeg {
+  position: relative;
+  width: 1.5rem;
+  height: 2.25rem;
+}
+.scroll-wijzer-hand {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  animation: scroll-wijzer-hand 2s cubic-bezier(0.5, 0, 0.25, 1) infinite;
+}
+.scroll-wijzer-spoor {
+  /* spoor boven de vingertop (vingertop zit op ±1/3 van de breedte) */
+  position: absolute;
+  left: calc(0.5rem - 1px);
+  bottom: 1.35rem;
+  width: 2px;
+  height: 0.9rem;
+  border-radius: 2px;
+  background: linear-gradient(to top, currentColor, transparent);
+  transform-origin: bottom;
+  animation: scroll-wijzer-spoor 2s cubic-bezier(0.5, 0, 0.25, 1) infinite;
+}
+@keyframes scroll-wijzer-hand {
+  0%, 15% { opacity: 0; transform: translateY(0.35rem); }
+  30% { opacity: 1; transform: translateY(0.35rem); }
+  70% { opacity: 1; transform: translateY(-0.45rem); }
+  90%, 100% { opacity: 0; transform: translateY(-0.55rem); }
+}
+@keyframes scroll-wijzer-spoor {
+  0%, 30% { opacity: 0; transform: translateY(0.35rem) scaleY(0); }
+  70% { opacity: 0.8; transform: translateY(-0.45rem) scaleY(1); }
+  90%, 100% { opacity: 0; transform: translateY(-0.55rem) scaleY(1); }
+}
+@media (hover: none) and (pointer: coarse) {
+  .scroll-wijzer-muis,
+  .scroll-wijzer-tekst-muis { display: none; }
+  .scroll-wijzer-veeg { display: block; }
+  .scroll-wijzer-tekst-veeg { display: inline; }
+}
+
+/* Aanbod: onder het zinnetje, dat iets hoger komt */
+.aanbod-hero .aanbod-voet { margin-bottom: clamp(3.75rem, 8svh, 4.75rem); }
+@media (prefers-reduced-motion: reduce) {
+  .scroll-wijzer-bol { animation: none; top: 0.55rem; }
+  .scroll-wijzer-hand,
+  .scroll-wijzer-spoor { animation: none; }
+  .scroll-wijzer-spoor { opacity: 0.6; }
+  .aanbod-hero .scroll-wijzer { display: none; }
+}
+
+/* ============================================================
+   OVER ONS — HERO (één scherm, alles gecentreerd): titel, podium met studio, drie schuine fotovakken en de
+   Alpina Touring ervoor, intro en cijfers. Zie OverOnsHero.tsx.
+   Maten in breedtes van de wagen (--auto = breedte van de bijgesneden afbeelding, 1540 × 534 px):
+   - wielen onderaan: 0,3468 × --auto (de hoogte van de afbeelding);
+   - horizon van de studio net daarboven, op 0,25 × --auto (zoals in het aangeleverde beeld);
+   - onderkant van de vakken op 0,193 × --auto: achter de carrosserie, onder de vensterlijn.
+   ============================================================ */
+main > .ooh.vlak-donker:first-child {
+  padding-top: 0; /* de header ligt over de hero */
+}
+.ooh {
+  /* Rollende "Over ons" links en rechts: lettergrootte en breedte van een band */
+  --rol: clamp(3rem, 9vw, 9rem);
+  --rol-breed: calc(var(--rol) * 0.86);
+  /* Breedte van de wagen: zo groot als past in één scherm (podium, intro en cijfers) en tussen de twee banden */
+  --auto: min(62rem, calc(100vw - 2 * var(--rol-breed) - 4rem), calc((100svh - 17rem) / 0.6));
+  /* Hoogte van de vakken; begrensd zodat de schuine bovenkant rechts binnen het scherm blijft */
+  --h: min(calc(var(--auto) * 0.45), calc((50vw - var(--auto) * 0.39 - 0.5rem) / 0.375));
+  /* Helling van de strepen naast de knoppen: 18 opzij per 48 omhoog */
+  --schuin: calc(var(--h) * 0.375);
+  --tussen: clamp(0.4rem, 1vw, 0.75rem);
+  /* Onderaan lopen de vakken van 1,2% (neus) tot 89% (achterkant) van de wagen */
+  --dik: calc((var(--auto) * 0.878 - 2 * var(--tussen)) / 3);
+  min-height: 100svh;
+  display: flex;
+  /* Kleuren van de bovenrand en de vloer van de studio: de foto loopt er naadloos in over */
+  background: linear-gradient(rgb(10 9 13), rgb(13 12 17) 45%, rgb(18 18 21) 72%, rgb(15 15 18));
+  color: #fff;
+}
+.ooh-binnen {
+  flex: 1;
+  justify-content: center;
+  padding-top: clamp(5.5rem, 11svh, 7rem);
+  padding-bottom: clamp(1rem, 3svh, 2rem);
+}
+.ooh .t-h1 {
+  font-size: clamp(2.25rem, 1rem + 3.4vw, 3.5rem);
+  line-height: 1.05;
+}
+
+/* Podium: ruimte voor de vakken boven de wagen, daarna de wagen zelf */
+.ooh-podium {
+  position: relative;
+  width: var(--auto);
+  margin-top: clamp(0.75rem, 2.5svh, 1.75rem);
+  padding-top: calc(var(--h) - var(--auto) * 0.193);
+}
+/* Studio achter alles, zo breed als het scherm; de horizon op 0,25 × --auto onder de bovenkant van de wagen */
+.ooh-studio {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  --s: max(100vw, calc(var(--auto) * 1.9), calc(100svh * 1.9));
+  width: var(--s);
+  /* horizon in de studio: 638 / 941 van de hoogte, de hoogte is 941 / 1672 van de breedte */
+  top: calc(var(--h) - var(--auto) * 0.193 + var(--auto) * 0.25 - var(--s) * 0.3816);
+  translate: -50% 0;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 12%);
+}
+.ooh-studio img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Vakken: parallellogrammen naast elkaar zoals de drie strepen, achter de wagen */
+.ooh-vakken {
+  position: absolute;
+  top: 0;
+  left: calc(var(--auto) * 0.012);
+  display: flex;
+  height: var(--h);
+}
+.ooh-vak {
+  position: relative;
+  flex: none;
+  width: calc(var(--dik) + var(--schuin));
+  height: var(--h);
+  overflow: hidden;
+  /* Schuin venster; de foto zelf staat recht */
+  clip-path: polygon(var(--schuin) 0, 100% 0, calc(100% - var(--schuin)) 100%, 0 100%);
+  /* De rand: het vak zelf heeft de logokleur, de foto ligt er iets kleiner in */
+  --rand: clamp(2px, 0.3vw, 4px);
+  background: var(--kleur);
+}
+.ooh-vak-1 { --kleur: var(--color-kobalt); }
+.ooh-vak-2 { --kleur: var(--color-vermiljoen); }
+.ooh-vak-3 { --kleur: var(--color-cyaan); }
+/* Foto binnen de rand: zelfde schuine vorm. Langs de schuine zijden is 1,443 × de rand nodig
+   (1,068 voor de helling + 0,375 omdat het venster ook boven en onder de rand kleiner wordt). */
+.ooh-vak-foto {
+  position: absolute;
+  inset: var(--rand) calc(var(--rand) * 1.443);
+  --schuin-binnen: calc((var(--h) - 2 * var(--rand)) * 0.375);
+  clip-path: polygon(var(--schuin-binnen) 0, 100% 0, calc(100% - var(--schuin-binnen)) 100%, 0 100%);
+  overflow: hidden;
+}
+.ooh-vak + .ooh-vak {
+  margin-left: calc(var(--tussen) - var(--schuin));
+}
+.ooh-vak-waas {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 60%, rgb(0 0 0 / 0.35));
+}
+
+/* Wagen voor de vakken */
+.ooh-wagen {
+  position: relative;
+  display: block;
+}
+.ooh-wagen picture { position: relative; display: block; }
+.ooh-wagen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+}
+.ooh-intro {
+  margin-top: clamp(0.75rem, 2.5svh, 1.5rem);
+}
+.ooh-cijfers {
+  margin-top: clamp(0.75rem, 2.5svh, 1.5rem);
+}
+/* Gsm: één horizontale band boven de strepen en de wagen in plaats van de twee zijbanden */
+@media (max-width: 639px) {
+  .ooh {
+    --rol: 3.25rem;
+    --auto: min(86vw, calc((100svh - 22rem) / 0.6));
+  }
+}
+
+/* Rollende "Over ons": zelfde letter als de titel op onderhoud & herstellingen (smal, extra vet, hoofdletters).
+   De baan staat er dubbel in (2 × 4 woorden) en schuift telkens de helft op: naadloos en eindeloos. */
+.ooh-rol {
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: var(--rol);
+  font-stretch: 62%;
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.45);
+}
+.ooh-rol-baan {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+}
+.ooh-rol-woord {
+  display: inline-flex;
+  align-items: center;
+  /* Ruimte tussen de strepen en de woorden (een spatie telt niet in een flexrij) */
+  column-gap: 0.26em;
+  padding-inline: 0.22em;
+}
+.ooh-rol-deel {
+  display: inline-flex;
+  align-items: center;
+}
+/* De drie strepen vóór elk "Over ons" (zoals vóór de titel op onderhoud & herstellingen) */
+.ooh-rol-strepen {
+  position: relative;
+  flex-shrink: 0;
+  width: 0.62em;
+  height: 0.5em;
+}
+.ooh-rol-strepen svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.62em;
+  height: 0.5em;
+  translate: -50% -50%;
+}
+/* De O wordt het Cartist-logo, op de hoogte van de hoofdletters, en draait rond zoals in de USP-banner */
+.ooh-rol-logo {
+  flex-shrink: 0;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline: 0.03em 0.04em;
+  animation: usp-logo-draaien 3s linear infinite;
+  -webkit-user-drag: none;
+}
+
+/* Zijbanden (vanaf 640 px): verticaal */
+.ooh-rol-zij {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--rol-breed);
+}
+.ooh-rol-zij .ooh-rol-baan {
+  flex-direction: column;
+  width: auto;
+}
+.ooh-rol-zij .ooh-rol-woord {
+  /* Elk woord staat gedraaid (verticaal schrift); de baan stapelt ze onder elkaar */
+  writing-mode: vertical-rl;
+}
+/* In verticaal schrift staan de strepen (een afbeelding) niet mee gedraaid: zelf een kwartslag draaien */
+.ooh-rol-zij .ooh-rol-strepen {
+  width: 0.5em;
+  height: 0.62em;
+}
+.ooh-rol-zij .ooh-rol-strepen svg {
+  rotate: 90deg;
+}
+.ooh-rol-links { left: clamp(0.5rem, 2vw, 2rem); }
+.ooh-rol-rechts { right: clamp(0.5rem, 2vw, 2rem); }
+/* Links leest van onder naar boven, rechts van boven naar onder (beide met de voet van de letters naar het midden) */
+.ooh-rol-links .ooh-rol-baan {
+  rotate: 180deg;
+  animation: ooh-rol-af 26s linear infinite;
+}
+.ooh-rol-rechts .ooh-rol-baan {
+  animation: ooh-rol-op 26s linear infinite;
+}
+/* Links: de tekst zakt (van boven naar onder): de baan start een halve lengte hoger en schuift naar 0 */
+@keyframes ooh-rol-af {
+  from { translate: 0 -50%; }
+  to { translate: 0 0; }
+}
+/* Rechts: de tekst stijgt (van onder naar boven) */
+@keyframes ooh-rol-op {
+  from { translate: 0 0; }
+  to { translate: 0 -50%; }
+}
+
+/* Gsm-band: horizontaal, van links naar rechts, over de volle breedte */
+.ooh-rol-gsm {
+  display: none;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  margin-bottom: 0.25rem;
+}
+.ooh-rol-gsm .ooh-rol-baan {
+  animation: ooh-rol-rechtsaf 18s linear infinite;
+}
+@keyframes ooh-rol-rechtsaf {
+  from { translate: -50% 0; }
+  to { translate: 0 0; }
+}
+@media (max-width: 639px) {
+  .ooh-rol-zij { display: none; }
+  .ooh-rol-gsm { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ooh-rol-baan,
+  .ooh-rol-logo { animation: none !important; }
+}
+
+/* Schaduw van de wagen op de studiovloer */
+.ooh-schaduw,
+.ooh-schaduw-wiel {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.ooh-schaduw {
+  left: -4%;
+  right: -3%;
+  bottom: -9%;
+  height: 30%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.95), rgb(0 0 0 / 0.7) 45%, rgb(0 0 0 / 0.25) 75%, transparent);
+  filter: blur(8px);
+}
+.ooh-schaduw-wiel {
+  bottom: -3.5%;
+  width: 20%;
+  height: 10%;
+  translate: -50% 0;
+  background: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.85) 45%, transparent);
+  filter: blur(3px);
+}
+.ooh-schaduw-voor { left: 15.4%; }
+.ooh-schaduw-achter { left: 81.4%; }
+
+/* ============================================================
+   WAGENPAGINA — loopband met de USP-kaarten onder de reviews (WagenReviews.tsx).
+   De lijst staat er twee keer in; de band schuift één lijst op en begint dan naadloos opnieuw.
+   ============================================================ */
+.wr-band {
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.wr-band-baan {
+  animation: wr-band 38s linear infinite;
+}
+.wr-band:hover .wr-band-baan {
+  animation-play-state: paused;
+}
+@keyframes wr-band {
+  to { translate: -50% 0; }
+}
+/* De USP-kaart van de aanbod-hero, hier gewoon in de rij (niet absoluut geplaatst) */
+.aanbod-usp.wr-usp {
+  position: relative;
+  visibility: visible;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-band-baan { animation: none; }
+}
+
+/* ============================================================
+   AANBODPAGINA — lijst met wagens: donkerblauw (zoals de reviews op de onderhoudpagina), loopt bovenaan over
+   uit het zwart van de hero. Kaarten in blauw glas (AanbodKaart in WagenKaart.tsx).
+   ============================================================ */
+.aanbod-lijst {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 35%, rgb(50 79 155 / 0.38), transparent 70%),
+    linear-gradient(180deg, #000 0%, #0a0d18 14%, #0e1628 40%, #0f1b3d 75%, #0a1430 100%);
+}
+.aanbod-kaart {
+  transition: translate 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.aanbod-kaart:hover,
+.aanbod-kaart:focus-visible {
+  translate: 0 -4px;
+  border-color: rgb(255 255 255 / 0.3);
+  box-shadow: 0 34px 60px -30px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aanbod-kaart:hover,
+  .aanbod-kaart:focus-visible { translate: none; }
+}
+
+/* Zoekbalk, filterknoppen en panelen van het aanbod: blauw glas op donkerblauw */
+.aanbod-zoek,
+.aanbod-keuze {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.12), transparent 60%),
+    linear-gradient(160deg, rgb(58 88 168 / 0.45), rgb(28 48 112 / 0.35));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.aanbod-zoek {
+  box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.aanbod-zoek:hover,
+.aanbod-keuze:hover { border-color: rgb(255 255 255 / 0.32); }
+.aanbod-zoek:focus,
+.aanbod-keuze:focus-visible,
+.aanbod-keuze.is-actief { border-color: var(--color-cyaan); }
+.aanbod-zoek::-webkit-search-cancel-button { display: none; }
+/* Pijltje in de sorteerlijst */
+.aanbod-sorteer {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(160deg, rgb(255 255 255 / 0.12), transparent 60%),
+    linear-gradient(160deg, rgb(58 88 168 / 0.45), rgb(28 48 112 / 0.35));
+  background-repeat: no-repeat;
+  background-size: 1rem, auto, auto;
+  background-position: right 0.9rem center, 0 0, 0 0;
+}
+/* Paneel onder een filter: donkerder glas, zodat de kaarten erachter de tekst niet storen */
+.aanbod-paneel {
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: linear-gradient(160deg, rgb(40 62 128 / 0.92), rgb(16 28 70 / 0.94));
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* Schuifregelaar met twee bolletjes: twee range-velden over elkaar, enkel de bolletjes zijn klikbaar */
+.aanbod-schuif input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.aanbod-schuif input[type="range"]::-webkit-slider-runnable-track { background: none; border: 0; }
+.aanbod-schuif input[type="range"]::-moz-range-track { background: none; border: 0; }
+.aanbod-schuif input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--color-cyaan);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+  cursor: grab;
+  pointer-events: auto;
+}
+.aanbod-schuif input[type="range"]::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--color-cyaan);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+  cursor: grab;
+  pointer-events: auto;
+}
+.aanbod-schuif input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid #fff; outline-offset: 2px; }
+.aanbod-schuif input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; }
+
+/* Kaart verschijnt (bij het laden en na het filteren) */
+.aanbod-kaart-in {
+  animation: aanbod-kaart-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--vertraging, 0ms);
+}
+@keyframes aanbod-kaart-in {
+  from { opacity: 0; translate: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aanbod-kaart-in { animation: none; }
+}
+
+/* ——— Aanbod-hero: finale en eindstand ———
+   De USP's als band onderaan die vanzelf van links naar rechts loopt (de lijst staat er dubbel in, de band schuift
+   telkens één lijst op). In de eindstand (.is-klaar) is de hero één scherm hoog en speelt er niets meer af. */
+.aanbod-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(1rem, 3svh, 1.75rem);
+  z-index: 6;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.aanbod-band-baan {
+  display: flex;
+  width: max-content;
+  animation: aanbod-band 45s linear infinite;
+}
+.aanbod-band-lijst {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1rem;
+  padding-right: 1rem;
+}
+@keyframes aanbod-band {
+  from { translate: -50% 0; }
+  to { translate: 0 0; }
+}
+.aanbod-hero.is-finale,
+.aanbod-hero.is-klaar { height: 100svh; }
+.aanbod-hero.is-klaar .aanbod-band { opacity: 1; }
+.aanbod-hero.is-klaar .aanbod-statement,
+.aanbod-hero.is-klaar .aanbod-gloed { opacity: 0; }
+.aanbod-hero.is-klaar .aanbod-usps .aanbod-usp { visibility: hidden; }
+/* Het zinnetje komt in de eindstand niet terug: enkel de titel en de kaarten */
+.aanbod-hero.is-klaar .aanbod-onder { opacity: 0; visibility: hidden; }
+.aanbod-hero.is-finale .scroll-wijzer,
+.aanbod-hero.is-klaar .scroll-wijzer { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aanbod-band { display: none; }
+}
+/* In de band houden de kaarten hun eigen breedte (op staande schermen zijn de losse kaarten bijna schermbreed) */
+.aanbod-band .aanbod-usp { width: max-content; }
+@media (max-width: 1023px) and (orientation: portrait) {
+  .aanbod-band .aanbod-usp { font-size: 0.8125rem; padding: 0.55rem 0.85rem 0.55rem 0.6rem; }
+  .aanbod-band .aanbod-usp-icoon { width: 2rem; height: 2rem; }
+}
+
+/* Onderhoudpagina: diensten op het donkerblauw waarin de reviews eindigen (#0a1430); de DDT-sectie eronder
+   begint in datzelfde blauw en loopt over naar zwart. */
+.diensten-sectie {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 40%, rgb(50 79 155 / 0.3), transparent 70%),
+    #0a1430;
+}
+
+/* Popup met het contactformulier (DienstAfspraak.tsx) */
+.dienst-popup {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(46rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1.5rem;
+  color: #fff;
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.8);
+}
+.dienst-popup::backdrop {
+  background: rgb(2 4 11 / 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.dienst-popup[open] {
+  animation: dienst-popup-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.dienst-popup[open]::backdrop {
+  animation: dienst-popup-waas 0.35s ease;
+}
+@keyframes dienst-popup-in {
+  from { opacity: 0; translate: 0 1.25rem; scale: 0.98; }
+}
+@keyframes dienst-popup-waas {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dienst-popup[open],
+  .dienst-popup[open]::backdrop { animation: none; }
+}
+
+/* Open- en dichtklappen: de hoogte van het paneel loopt zacht mee */
+.diensten-paneel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.diensten-item.is-open .diensten-paneel { grid-template-rows: 1fr; }
+.diensten-paneel > div > div {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.diensten-item.is-open .diensten-paneel > div > div {
+  opacity: 1;
+  transition-delay: 0.12s;
+}
+.diensten-item { transition: border-color 0.3s ease, box-shadow 0.3s ease; }
+.diensten-item.is-open { border-color: rgb(255 255 255 / 0.3); }
+.diensten-plus-staand { transition: transform 0.3s ease; }
+.diensten-item.is-open .diensten-plus-staand { transform: translateX(-50%) scaleY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .diensten-paneel,
+  .diensten-paneel > div > div { transition: none; }
+}
+
+/* ============================================================
+   COOKIEMELDING (CookieMelding.tsx): donker blauw glas onderaan; op gsm over de volle breedte.
+   ============================================================ */
+.cookie-melding {
+  position: fixed;
+  z-index: 60;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  max-width: 30rem;
+  padding: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1.5rem;
+  color: #fff;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.1), transparent 55%),
+    linear-gradient(160deg, rgb(28 46 104 / 0.94), rgb(10 20 48 / 0.96));
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  animation: cookie-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (min-width: 640px) {
+  .cookie-melding { left: 1.5rem; bottom: 1.5rem; padding: 1.5rem; }
+}
+@keyframes cookie-in {
+  from { opacity: 0; translate: 0 1.5rem; }
+}
+.cookie-venster { width: min(36rem, calc(100vw - 1.5rem)); }
+/* Schakelaar aan/uit */
+.cookie-schakelaar {
+  position: relative;
+  width: 3rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.12);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.cookie-schakelaar > span {
+  position: absolute;
+  top: 50%;
+  left: 0.2rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: #fff;
+  translate: 0 -50%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  transition: left 0.2s ease;
+}
+.cookie-schakelaar.is-aan { background: var(--color-cyaan); border-color: var(--color-cyaan); }
+.cookie-schakelaar.is-aan > span { left: calc(100% - 1.5rem); }
+.cookie-schakelaar.is-vast { cursor: not-allowed; opacity: 0.6; }
+.cookie-schakelaar:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .cookie-melding { animation: none; }
+}
+
+/* ============================================================
+   JURIDISCHE PAGINA'S (JuridischePagina.tsx): donkere kop zoals de formuliersectie, daaronder leesbare tekst.
+   ============================================================ */
+main > .juridisch-kop.vlak-donker:first-child { padding-top: 0; }
+.juridisch-kop {
+  background:
+    radial-gradient(ellipse 55% 70% at 0% 0%, rgb(50 79 155 / 0.5), transparent 70%),
+    radial-gradient(ellipse 45% 60% at 100% 100%, rgb(17 155 217 / 0.14), transparent 70%),
+    linear-gradient(180deg, #000 0%, #0a1430 70%, #0f1b3d 100%);
+}
+.juridisch-inhoud-link {
+  display: block;
+  padding: 0.4rem 0.6rem;
+  margin-inline: -0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--color-tekst-2);
+  transition: background-color 0.2s, color 0.2s;
+}
+.juridisch-inhoud-link:hover { background: #fff; color: #000; }
+.juridisch-hoofdstuk {
+  scroll-margin-top: 6.5rem;
+  padding-block: 2rem;
+  border-top: 1px solid var(--color-lijn);
+}
+.juridisch-hoofdstuk:first-child { padding-top: 0; border-top: 0; }
+.juridisch-hoofdstuk > * + * { margin-top: 1rem; }
+.juridisch-tekst { color: var(--color-tekst-2); }
+.juridisch-tekst p,
+.juridisch-tekst li { line-height: 1.7; }
+.juridisch-lijst { display: grid; gap: 0.6rem; }
+.juridisch-lijst > li {
+  position: relative;
+  padding-left: 1.75rem;
+}
+/* Opsommingsteken: de drie Cartist-strepen in het klein */
+.juridisch-lijst > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 1.05rem;
+  height: 0.6rem;
+  background:
+    linear-gradient(115deg, transparent 30%, var(--color-kobalt) 30% 48%, transparent 48%) 0 0 / 0.42rem 100% no-repeat,
+    linear-gradient(115deg, transparent 30%, var(--color-vermiljoen) 30% 48%, transparent 48%) 0.31rem 0 / 0.42rem 100% no-repeat,
+    linear-gradient(115deg, transparent 30%, var(--color-cyaan) 30% 48%, transparent 48%) 0.62rem 0 / 0.42rem 100% no-repeat;
+}
+.juridisch-link {
+  font-weight: 650;
+  color: var(--color-kobalt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.juridisch-link:hover { text-decoration-thickness: 2px; }
+.juridisch-ontbreekt {
+  background: rgb(231 61 35 / 0.12);
+  color: var(--color-vermiljoen);
+  font-weight: 650;
+  padding: 0 0.25em;
+  border-radius: 0.25em;
+}
+/* Tabel: op gsm als kaarten onder elkaar */
+.juridisch-tabel { overflow: hidden; border: 1px solid var(--color-lijn); border-radius: 1rem; }
+.juridisch-tabel table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.juridisch-tabel th {
+  text-align: left;
+  padding: 0.8rem 1rem;
+  background: var(--color-papier);
+  color: #000;
+  font-weight: 650;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.juridisch-tabel td { padding: 0.8rem 1rem; border-top: 1px solid var(--color-lijn); vertical-align: top; line-height: 1.55; }
+.juridisch-tabel td:first-child { color: #000; font-weight: 650; }
+@media (max-width: 639px) {
+  .juridisch-tabel thead { display: none; }
+  .juridisch-tabel tr { display: block; border-top: 1px solid var(--color-lijn); padding: 0.6rem 0; }
+  .juridisch-tabel tr:first-child { border-top: 0; }
+  .juridisch-tabel td { display: block; border: 0; padding: 0.25rem 1rem; }
+  .juridisch-tabel td::before {
+    content: attr(data-kop);
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-tekst-2);
+  }
+}
+
+/* Footer: elke kolom begint met een kopregel van dezelfde hoogte (logo / "Menu" / "Contact") */
+.footer-kop {
+  display: flex;
+  align-items: center;
+  height: 2.25rem;
+  margin-bottom: 1.5rem;
+}
+/* Adres en btw-nummer naast de kaartjes: gewone tekst met een klein icoon, label in dezelfde stijl als de kaartjes */
+.footer-adres {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.footer-adres-icoon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* Over ons: onderaan kleurt de hero geleidelijk wit, naar "Ons verhaal" toe. De inhoud (wagen, strepen, cijfers)
+   blijft op het eerste scherm; daaronder loopt de hero nog --vervaag verder, en daar neemt het wit over
+   (de studiovloer en de rollende banden lopen erin weg). Zacht in en uit verlopen, geen vlak grijs midden. */
+.ooh {
+  --vervaag: clamp(8rem, 24svh, 13rem);
+  min-height: calc(100svh + var(--vervaag));
+}
+.ooh-binnen {
+  padding-bottom: calc(var(--vervaag) + clamp(1rem, 3svh, 2rem));
+}
+.ooh::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--vervaag) + 2rem);
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.000) 0.0%,
+    rgb(255 255 255 / 0.002) 8.3%,
+    rgb(255 255 255 / 0.019) 16.7%,
+    rgb(255 255 255 / 0.062) 25.0%,
+    rgb(255 255 255 / 0.148) 33.3%,
+    rgb(255 255 255 / 0.289) 41.7%,
+    rgb(255 255 255 / 0.500) 50.0%,
+    rgb(255 255 255 / 0.711) 58.3%,
+    rgb(255 255 255 / 0.852) 66.7%,
+    rgb(255 255 255 / 0.938) 75.0%,
+    rgb(255 255 255 / 0.981) 83.3%,
+    rgb(255 255 255 / 0.998) 91.7%,
+    rgb(255 255 255 / 1.000) 100.0%
+  );
+}
+
+/* Blauw glas op een witte achtergrond (Over ons: de quote van het motto en de kaartjes van Steven en Isolde) */
+.glas-blauw {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background:
+    radial-gradient(ellipse 60% 80% at 0% 0%, rgb(255 255 255 / 0.22), transparent 60%),
+    radial-gradient(ellipse 50% 70% at 100% 100%, rgb(17 155 217 / 0.45), transparent 70%),
+    linear-gradient(150deg, #3f63bd, #324f9b 45%, #1c3070);
+  box-shadow:
+    0 40px 80px -40px rgb(15 27 61 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.15);
+  color: #fff;
+}
+/* Glasglans schuin over de kaart */
+.glas-blauw::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.12) 45%, transparent 58%);
+}
+.motto-quote {
+  padding: clamp(2.25rem, 5vw, 4rem) clamp(1.5rem, 5vw, 4.5rem);
+  border-radius: 1.75rem;
+}
+/* Groot aanhalingsteken op de achtergrond */
+.motto-quote-teken {
+  position: absolute;
+  top: -0.18em;
+  left: 0.12em;
+  z-index: -1;
+  font-family: var(--font-display);
+  font-size: clamp(9rem, 18vw, 16rem);
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.12);
+}
+
+/* ============================================================
+   PAGINA VAN EEN WAGEN: donker (zwart) met de USP's als banner bovenaan en kaarten in blauw glas.
+   ============================================================ */
+main > .wagen-kop.vlak-donker:first-child { padding-top: 0; }
+.wagen-kop {
+  background:
+    radial-gradient(ellipse 60% 40% at 80% 10%, rgb(50 79 155 / 0.28), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 70%, rgb(17 155 217 / 0.1), transparent 70%),
+    #000;
+}
+/* USP-banner onderaan de uitgelichte foto: loopt van rechts naar links (de lijst staat er dubbel in en schuift
+   telkens één lijst op). Een donker verloop onderaan de foto houdt de kaartjes leesbaar. */
+.wagen-usp-band {
+  overflow: hidden;
+  padding: 2.5rem 0 0.75rem;
+  border-radius: 0 0 1rem 1rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.55));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  contain: paint;
+}
+/*
+ * De baan schuift met transform (translate3d) op een eigen laag: de grafische kaart beweegt ze, los van wat de pagina
+ * verder doet (laden, foto's decoderen, scrollen). Zo hapert ze niet. De lijst staat er dubbel in: na precies de
+ * helft (= één volledige lijst) staat de tweede lijst waar de eerste begon, dus de lus is naadloos en oneindig.
+ * Geen glas-vervaging op de kaartjes: die moest bij elk beeld opnieuw berekend worden boven de foto.
+ */
+.wagen-usp-baan {
+  animation: wagen-usp-band 45s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+@keyframes wagen-usp-band {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.wagen-usp-band .review-glas {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.wagen-usp-band .aanbod-usp {
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  gap: 0.55rem;
+  padding: 0.45rem 0.8rem 0.45rem 0.45rem;
+  border-radius: 0.8rem;
+  font-size: 0.8125rem;
+}
+.wagen-usp-band .aanbod-usp-icoon { width: 1.9rem; height: 1.9rem; border-radius: 0.6rem; }
+.wagen-usp-band .aanbod-usp-icoon svg { width: 1rem; height: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .wagen-usp-baan { animation: none; }
+}
+/* Car-Pass-logo bij de titel: in een wit label (het logo heeft donkerblauwe letters) */
+.wagen-carpass {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.6);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+a.wagen-carpass:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -14px rgb(17 155 217 / 0.6); }
+a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.wagen-tab-actief {
+  background: linear-gradient(160deg, rgb(58 88 168 / 0.6), rgb(28 48 112 / 0.5));
+}
+
+/* Eindeloze animaties staan stil zolang hun kader uit beeld is (zie components/layout/LusPauze.tsx) */
+[data-lus-uit],
+[data-lus-uit] * {
+  animation-play-state: paused !important;
+}
+
+/*
+ * Bewegende glazen kaarten (loopbanden met reviews/USP's op een effen donkerblauw verloop): zonder backdrop-filter.
+ * Achter de kaarten zit enkel een zacht verloop, dus vervagen geeft hetzelfde beeld, maar bij beweging moest de
+ * browser de vervaging van elke kaart bij elk beeld opnieuw berekenen.
+ */
+.review-scroller .review-glas,
+.wr-band .review-glas {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

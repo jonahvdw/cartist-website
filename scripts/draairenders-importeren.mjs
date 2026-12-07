@@ -1,0 +1,70 @@
+/**
+ * DRAAIRENDERS IMPORTEREN — zet de 3D-renders uit "../Auto's" om naar lichte frames voor de aanbodcarrousel.
+ *
+ * Bron per wagen: een map met 121 WebP-frames (000 = vooraanzicht, 060 = zijaanzicht met de neus naar links,
+ * 120 = achteraanzicht), 1600 × 600 px, transparante achtergrond.
+ *
+ * Uitvoer: public/images/wagens/<slug>/draai/<breedte>/000.webp … 120.webp
+ * - 1200 (desktop) en 720 (gsm): alle frames, stappen van 1,5°.
+ * - 480 ("snelle laag"): elk 3e frame (000, 003, … 120), licht gecomprimeerd. Laadt meteen bij het openen van de site,
+ *   zodat slepen vanaf het begin vloeiend is; de scherpe frames nemen het over zodra ze binnen zijn.
+ *
+ * Gebruik:  node scripts/draairenders-importeren.mjs            (alle wagens)
+ *           node scripts/draairenders-importeren.mjs citroen-c1  (enkel die wagen(s))
+ * Nieuwe wagen? Voeg hieronder een regel toe en zet `draairender: true` bij de wagen in src/data/wagens.ts.
+ */
+import { mkdir, readdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+
+const hier = path.dirname(fileURLToPath(import.meta.url));
+const project = path.resolve(hier, "..");
+const autos = path.resolve(project, "../Auto's");
+
+/** slug → map met de WebP-frames (relatief aan ../Auto's) */
+const bronnen = {
+  "bmw-118i-cabrio": "BMW 118i CABRIO for sale /BMW-Cabrio-Gesloten-Dak/WebP",
+  "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw/WebP",
+  "bmw-i3": "BMW i3 For Sale/BMW-i3-Blauw/WebP",
+  "citroen-c1": "Citroën C1/Citroen-C1-Wit (1)/WebP",
+};
+const enkel = process.argv.slice(2);
+
+const STAP = 1; // alle 121 frames: een vloeiende draai zonder tussenbeelden te mengen
+const BREEDTES = [1200, 720];
+
+for (const [slug, map] of Object.entries(bronnen)) {
+  if (enkel.length > 0 && !enkel.includes(slug)) continue;
+  const bron = path.join(autos, map);
+  const frames = (await readdir(bron)).filter((f) => f.endsWith(".webp")).sort();
+  const gekozen = frames.filter((_, i) => i % STAP === 0);
+  const doelBasis = path.join(project, "public/images/wagens", slug, "draai");
+  await rm(doelBasis, { recursive: true, force: true });
+
+  for (const breedte of BREEDTES) {
+    const doel = path.join(doelBasis, String(breedte));
+    await mkdir(doel, { recursive: true });
+    await Promise.all(
+      gekozen.map((f, i) =>
+        sharp(path.join(bron, f))
+          .resize({ width: breedte })
+          .webp({ quality: 72, alphaQuality: 85, effort: 5 })
+          .toFile(path.join(doel, `${String(i).padStart(3, "0")}.webp`)),
+      ),
+    );
+  }
+  // Snelle laag: elk 3e frame op 480 px (bestandsnaam = framenummer van de volledige reeks)
+  const snel = path.join(doelBasis, "480");
+  await mkdir(snel, { recursive: true });
+  const snelleFrames = gekozen.map((f, i) => [f, i]).filter(([, i]) => i % 3 === 0);
+  await Promise.all(
+    snelleFrames.map(([f, i]) =>
+      sharp(path.join(bron, f))
+        .resize({ width: 480 })
+        .webp({ quality: 70, alphaQuality: 80, effort: 6 })
+        .toFile(path.join(snel, `${String(i).padStart(3, "0")}.webp`)),
+    ),
+  );
+  console.log(`${slug}: ${gekozen.length} frames × ${BREEDTES.join(" + ")} px, ${snelleFrames.length} snelle frames × 480 px`);
+}

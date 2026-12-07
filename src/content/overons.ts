@@ -7,7 +7,7 @@ export const overOnsCijfers = [
   // "X +" staat zo in de copy: het aantal ontbreekt nog
   { getal: `${TEKST_ONTBREEKT} +`, label: "klanten veilig op weg geholpen" },
   { getal: `${TEKST_ONTBREEKT} +`, label: "wagens vonden een nieuwe trotse bestuurder" },
-  { getal: "4.9/5", label: "113 Google Reviews - en 98% tevreden" },
+  { getal: "4.9/5", label: "145 Google Reviews - en 98% tevreden" },
 ];
 
 export const overOnsVerhaal = {
@@ -30,7 +30,8 @@ export const overOnsOvergang = {
   personen: [
     {
       naam: "Steven",
-      tekst: "Steven sleutelt met olie in zijn bloed en meer dan 30 jaar ervaring onder de motorkap.",
+      tekst:
+        "Steven kreeg automechanica met de paplepel mee en heeft intussen meer dan 30 jaar ervaring onder de motorkap. Hoor je een vreemde tik, blijft er een lampje branden of wil je advies over je BMW of MINI? Hij legt je helder uit wat je nodig hebt en begeleidt je naar de beste oplossing.",
     },
     {
       naam: "Isolde",

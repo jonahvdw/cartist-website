@@ -1,0 +1,21 @@
+# Cartist CMS — Cloudflare Worker (zie README.md in deze map)
+name = "cartist-cms"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# Vul in: eigenaar/naam van de GitHub-repository en het adres van de site (komma-gescheiden)
+REPO = "jonahvdw/cartist-website"
+BRANCH = "main"
+ALLOWED_ORIGINS = "https://www.cartist.be,https://cartist.be"
+
+# Inlogpogingen (aanmaken met: npx wrangler kv namespace create POGINGEN, en het id hier invullen)
+[[kv_namespaces]]
+binding = "POGINGEN"
+id = "VUL_HIER_HET_KV_ID_IN"
+
+# Geheimen (nooit in dit bestand!), instellen met:
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put GEBRUIKERS

@@ -37,24 +37,28 @@ type KnopProps = {
   op?: "wit" | "zwart";
   className?: string;
   breed?: boolean;
+  /** Lagere knop (36 px), bv. in een kaart */
+  klein?: boolean;
 };
 
-function knopKlassen(op: "wit" | "zwart", breed?: boolean, className?: string) {
+function knopKlassen(op: "wit" | "zwart", breed?: boolean, className?: string, klein?: boolean) {
   return cn(
-    "group/knop inline-flex min-h-12 items-stretch align-top transition-transform active:translate-y-px",
+    "group/knop inline-flex items-stretch align-top transition-transform active:translate-y-px",
+    klein ? "min-h-9" : "min-h-11",
     op === "wit" ? "text-black [--kleur-focus:#000]" : "text-white [--kleur-focus:#fff]",
     breed && "w-full",
     className,
   );
 }
 
-function KnopInhoud({ children, op }: { children: ReactNode; op: "wit" | "zwart" }) {
+function KnopInhoud({ children, op, klein }: { children: ReactNode; op: "wit" | "zwart"; klein?: boolean }) {
   return (
     <>
-      <Strepen metVlak className="-mr-px h-auto w-[61px] shrink-0" />
+      <Strepen metVlak className={cn("-mr-px h-auto shrink-0", klein ? "w-[38px]" : "w-[46px]")} />
       <span
         className={cn(
-          "t-knop flex flex-1 items-center py-3.5 pr-5 pl-4 text-left group-hover/knop:underline group-hover/knop:underline-offset-4",
+          "t-knop flex flex-1 items-center justify-center text-center text-balance sm:whitespace-nowrap group-hover/knop:underline group-hover/knop:underline-offset-4",
+          klein ? "py-2 pr-3.5 pl-2.5" : "py-3 pr-4 pl-3",
           op === "wit" ? "bg-black text-white" : "bg-white text-black",
         )}
       >
@@ -64,18 +68,22 @@ function KnopInhoud({ children, op }: { children: ReactNode; op: "wit" | "zwart"
   );
 }
 
-export function Knop({ href, op = "wit", className, breed, children }: KnopProps & { href: string }) {
+export function Knop({ href, op = "wit", className, breed, klein, children }: KnopProps & { href: string }) {
   const extern = href.startsWith("http");
   if (extern) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={knopKlassen(op, breed, className)}>
-        <KnopInhoud op={op}>{children}</KnopInhoud>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={knopKlassen(op, breed, className, klein)}>
+        <KnopInhoud op={op} klein={klein}>
+          {children}
+        </KnopInhoud>
       </a>
     );
   }
   return (
-    <Link href={href} className={knopKlassen(op, breed, className)}>
-      <KnopInhoud op={op}>{children}</KnopInhoud>
+    <Link href={href} className={knopKlassen(op, breed, className, klein)}>
+      <KnopInhoud op={op} klein={klein}>
+        {children}
+      </KnopInhoud>
     </Link>
   );
 }
@@ -94,23 +102,32 @@ export function KnopButton({
   );
 }
 
-/** Bovenlabel: DM Sans 650, 12 px, hoofdletters, kobalt (of lichtblauw op zwart). */
-export function Bovenlabel({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("t-bovenlabel mb-4 text-[var(--kleur-link)]", className)}>{children}</p>;
-}
-
-/** Label voor voorbeeldinhoud, zodat die niet per ongeluk online gaat. */
-export function VoorbeeldLabel({ children = "Voorbeeld", className }: { children?: ReactNode; className?: string }) {
+/**
+ * SECUNDAIRE KNOP — voor een tweede, kleinere actie naast de inhoud (bv. "Lees meer").
+ * Geen strepen: tekst met onderlijning, pijltje schuift 3 px bij hover. Neemt de tekstkleur over.
+ */
+export function KnopSecundair({ className, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <span
+    <button
+      type="button"
+      {...rest}
       className={cn(
-        "inline-flex items-center bg-amber-300 px-2 py-0.5 text-[11px] font-[650] uppercase tracking-wider text-black",
+        "group/sec t-klein inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 font-[650]",
         className,
       )}
     >
-      {children}
-    </span>
+      {/* Enkel de tekst onderlijnd, niet het pijltje */}
+      <span className="underline decoration-1 underline-offset-4 group-hover/sec:decoration-2">{children}</span>
+      <span aria-hidden="true" className="inline-block no-underline transition-transform duration-150 group-hover/sec:translate-x-[3px]">
+        →
+      </span>
+    </button>
   );
+}
+
+/** Bovenlabel: DM Sans 650, 12 px, hoofdletters, kobalt (of lichtblauw op zwart). */
+export function Bovenlabel({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("t-bovenlabel mb-4 text-[var(--kleur-link)]", className)}>{children}</p>;
 }
 
 /** Sectie met standaard verticale ruimte. */

@@ -3,7 +3,13 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Intro } from "@/components/layout/Intro";
 import { introScript } from "@/components/layout/intro-script";
+import { NaarBoven } from "@/components/layout/NaarBoven";
+import { RevealWaarnemer } from "@/components/layout/RevealWaarnemer";
+import { LusPauze } from "@/components/layout/LusPauze";
+import { CookieMelding } from "@/components/layout/CookieMelding";
 import { archivo, dmSans } from "./fonts";
+import { IS_LIVE, SITE_URL } from "@/lib/site";
+import { contentSecurityPolicy } from "@/lib/beveiliging";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,17 +19,32 @@ export const metadata: Metadata = {
   },
   description:
     "Garage & Autohandel gespecialiseerd in BMW & Mini. (Aan-)gedreven door passie, met de techniek van vandaag en de service van vroeger.",
-  // Testsite: niet laten indexeren door zoekmachines. Verwijderen wanneer de echte site live gaat.
-  robots: { index: false, follow: false },
+  // Testsite (geen NEXT_PUBLIC_SITE_URL): niet laten indexeren. Live: indexeren, met canonieke links en deelbeeld.
+  ...(IS_LIVE
+    ? {
+        metadataBase: new URL(SITE_URL),
+        alternates: { canonical: "./" },
+        openGraph: {
+          type: "website",
+          locale: "nl_BE",
+          siteName: "Cartist",
+          images: [{ url: "/og-beeld.jpg", width: 1200, height: 630, alt: "BMW Alpina bij Cartist" }],
+        },
+      }
+    : { robots: { index: false, follow: false } }),
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#000000",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="nl-BE" className={`${archivo.variable} ${dmSans.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={contentSecurityPolicy()} />}
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
+      </head>
       <body className="t-body flex min-h-dvh flex-col">
         {/* Bepaalt vóór de eerste weergave of de intro speelt */}
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
@@ -39,6 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <Footer />
+        <RevealWaarnemer />
+        <LusPauze />
+        <NaarBoven />
+        <CookieMelding />
       </body>
     </html>
   );

@@ -13,6 +13,8 @@ export const aanbodHero = {
     "Gekeurd, met één jaar garantie.",
     "Direct klaar om te rijden.",
   ],
+  /** Statement in de hero na de zoom (met de fotoronde errond) — uit "Deze wagen is geselecteerd door Cartist zelf" */
+  statement: ["Nieuw in gevoel,", "tweedehands in prijs."],
 };
 
 /** Uit de notities */

@@ -1,0 +1,13 @@
+{
+  "name": "cartist-cms-worker",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "wachtwoord": "node wachtwoord-hash.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5",
+    "typescript": "^5",
+    "wrangler": "^4"
+  }
+}

@@ -7,11 +7,22 @@ import { headerKnop, navigatie } from "@/content/site";
 import { cn } from "@/lib/utils";
 import { IconKruis, IconMenu } from "@/components/ui/Icons";
 import { Knop } from "@/components/ui/basis";
-import { Logo } from "./Logo";
+import { LogoAnimatie } from "./LogoAnimatie";
 
 export function Header() {
   const pad = usePathname();
   const [open, setOpen] = useState(false);
+  // Transparant (overlay) zolang de pagina met een donkere sectie begint en er niet gescrold is
+  const [overlay, setOverlay] = useState(true);
+
+  useEffect(() => {
+    const eerste = document.querySelector("main > :first-child");
+    const donkereTop = !!eerste?.classList.contains("vlak-donker");
+    const bijwerken = () => setOverlay(donkereTop && window.scrollY < 8);
+    bijwerken();
+    window.addEventListener("scroll", bijwerken, { passive: true });
+    return () => window.removeEventListener("scroll", bijwerken);
+  }, [pad]);
 
   // Niet scrollen achter het open gsm-menu
   useEffect(() => {
@@ -21,7 +32,20 @@ export function Header() {
     };
   }, [open]);
 
-  const actief = (href: string) => pad === href || pad.startsWith(href);
+  // "Home" enkel op de homepagina zelf actief (anders zou "/" overal passen)
+  const actief = (href: string) => (href === "/" ? pad === "/" : pad === href || pad.startsWith(href));
+  const menuLink = (item: (typeof navigatie)[number]) => (
+    <Link
+      href={item.href}
+      aria-current={actief(item.href) ? "page" : undefined}
+      className={cn(
+        "t-nav py-2 whitespace-nowrap underline-offset-[6px] hover:underline",
+        actief(item.href) && "underline decoration-2 decoration-cyaan",
+      )}
+    >
+      {item.label}
+    </Link>
+  );
 
   return (
     <header
@@ -29,34 +53,38 @@ export function Header() {
       onClickCapture={(e) => {
         if ((e.target as HTMLElement).closest("a")) setOpen(false);
       }}
-      className="sticky top-0 z-40 border-b border-lijn bg-white text-black"
+      className={cn(
+        "fixed inset-x-0 top-0 z-40 border-b text-white transition-[background-color,border-color] duration-300",
+        // Geen backdrop-blur bij een open menu: die maakt van de header het kader voor "fixed",
+        // waardoor het gsm-menu binnen de 80 px van de header zou vallen in plaats van over het scherm.
+        open
+          ? "border-lijn-donker bg-black"
+          : overlay
+            ? "border-transparent bg-transparent"
+            : "border-lijn-donker bg-black/90 backdrop-blur-md",
+      )}
     >
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        <Logo />
+      {/* Drie kolommen (1fr · auto · 1fr): logo links, menu exact in het midden, knop rechts */}
+      <div className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6 lg:gap-x-8 lg:px-8">
+        <div className="col-start-1 row-start-1 justify-self-start">
+          <LogoAnimatie />
+        </div>
 
-        <nav aria-label="Hoofdmenu" className="hidden lg:block">
-          <ul className="flex items-center gap-8">
+        <nav aria-label="Hoofdmenu" className="col-start-2 row-start-1 hidden lg:block">
+          <ul className="flex items-center gap-7">
             {navigatie.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={actief(item.href) ? "page" : undefined}
-                  className={cn(
-                    "t-nav py-2 underline-offset-[6px] hover:underline",
-                    actief(item.href) && "underline decoration-2 decoration-kobalt",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
+              <li key={item.href}>{menuLink(item)}</li>
             ))}
           </ul>
         </nav>
 
-        <div className="flex items-center gap-2">
-          <Knop href={headerKnop.href} className="hidden xl:inline-flex">
-            {headerKnop.label}
-          </Knop>
+        <div className="col-start-3 row-start-1 flex items-center gap-2 justify-self-end">
+          {/* Omhullend element: de knop zelf is altijd inline-flex, dus verbergen gebeurt hier */}
+          <div className="hidden xl:block">
+            <Knop href={headerKnop.href} op="zwart">
+              {headerKnop.label}
+            </Knop>
+          </div>
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
@@ -74,18 +102,18 @@ export function Header() {
       <div
         id="gsm-menu"
         className={cn(
-          "fixed inset-x-0 top-20 bottom-0 z-40 bg-white transition-[opacity,visibility] duration-200 lg:hidden",
+          "fixed inset-x-0 top-20 bottom-0 z-40 bg-black transition-[opacity,visibility] duration-200 lg:hidden",
           open ? "visible opacity-100" : "invisible opacity-0",
         )}
       >
         <nav aria-label="Menu" className="flex h-full flex-col overflow-y-auto px-4 pt-4 pb-8 sm:px-6">
           <ul className="flex flex-col">
             {navigatie.map((item) => (
-              <li key={item.href} className="border-b border-lijn">
+              <li key={item.href} className="border-b border-lijn-donker">
                 <Link
                   href={item.href}
                   aria-current={actief(item.href) ? "page" : undefined}
-                  className={cn("t-h3 block py-5", actief(item.href) && "text-kobalt")}
+                  className={cn("t-h3 block py-5", actief(item.href) && "text-link-donker")}
                 >
                   {item.label}
                 </Link>
@@ -93,7 +121,7 @@ export function Header() {
             ))}
           </ul>
           <div className="mt-auto pt-8">
-            <Knop href={headerKnop.href} breed>
+            <Knop href={headerKnop.href} op="zwart" breed>
               {headerKnop.label}
             </Knop>
           </div>

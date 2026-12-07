@@ -4,14 +4,15 @@
 import type { FaqItem } from "./types";
 
 export const onderhoudHero = {
-  titel: "Onderhoud en herstellingen: Jouw persoonlijke pitstop voor je BMW.",
+  eyebrow: "Onderhoud en herstellingen",
+  titel: "Jouw persoonlijke pitstop voor je BMW of Mini.",
   ondertitel: "Rijd binnen met twijfel, vertrek vol zekerheid.",
   tekst: ["Geen overbodige werken.", "Wél op maat, met de techniek van vandaag en de service van vroeger."],
   knop: { label: "Maak een afspraak", href: "/contact/#formulier" },
 };
 
 export const onderhoudPijnpunt = {
-  titel: "Te vaak zien we nog Dimitri De Tremmerie…",
+  titel: "Te vaak zien we nog DDT…",
   intro: "Niet alleen op TV bij FC De Kampioenen, maar ook in het wild bij garages:",
   punten: [
     "Onnodige herstellingen. Vage uitleg. Te hoge facturen.",
@@ -19,11 +20,12 @@ export const onderhoudPijnpunt = {
     "Half werk. Je geraakt niet door de keuring. Te veel tijd verloren.",
   ],
   amplificatie: [
-    "Niets is vervelender dan een onbetrouwbare garagist.",
-    "Jij staat (letterlijk) stil.",
-    "Maar die garagist? Die wrijft in zijn handen…",
-    "En jij draagt de last op je schouders en de oplopende factuur in je hand.",
+    "Niets is vervelender dan een onbetrouwbare garagist…",
+    "Hij wrijft in zijn handen…",
+    "En jij? Jij staat (letterlijk) stil, met de oplopende factuur in je hand.",
   ],
+  /** Kleine ronde foto boven de titel */
+  afbeelding: { src: "/images/cartist/ddt-320.webp", alt: "DDT (Dimitri De Tremmerie)" },
 };
 
 export const onderhoudOplossing = {
@@ -31,14 +33,15 @@ export const onderhoudOplossing = {
   tekst: [
     "We kunnen het niet beter uitleggen dan onze dierbare klanten hierboven…",
     "En dat willen we ook niet.",
-    "Maar toch… Om ons even samen te vatten:",
+    "Maar toch, om ons even samen te vatten:",
   ],
+  // **…** = vetgedrukt (enkel opmaak, de tekst is letterlijk de copy)
   punten: [
-    "Radicale transparantie. Doen wat we zeggen - zeggen wat we doen.",
-    "Persoonlijk contact. We ontvangen je zoals familie.",
-    "(Aan-)gedreven door passie. Efficiënt, eerlijk en zonder gezever.",
-    "Met een technisch hart, olie als bloed en maatwerk afgestemd op je wagen.",
-    "Diagnose met professionele uitleesapparatuur. Herstelling met originele onderdelen.",
+    "**Diagnose** met professionele uitleesapparatuur. Herstelling met **originele onderdelen**.",
+    "**Radicale transparantie.** Doen wat we zeggen - zeggen wat we doen.",
+    "**Persoonlijk contact.** We ontvangen je zoals familie.",
+    "**(Aan-)gedreven door passie.** Efficiënt, eerlijk en zonder gezever.",
+    "Met een **technisch hart**, olie als bloed en maatwerk afgestemd op je wagen.",
   ],
   kortom: [
     "Kortom: Maatwerk, vakwerk en handwerk - Bóven papierwerk.",
@@ -46,7 +49,14 @@ export const onderhoudOplossing = {
   ],
 };
 
-export const onderhoudDiensten = [
+/** De drie diensten (copy aangeleverd december 2026). De foto's zijn tijdelijke sfeerbeelden (zie FOTO-BRONNEN.md). */
+export const onderhoudDiensten: {
+  titel: string;
+  vraag?: string;
+  tekst: string[];
+  knop: { label: string; href: string };
+  beeld: { src: string; positie: string };
+}[] = [
   {
     titel: "Onderhoud",
     vraag: "Motor flushen? Oliefilter vervangen? Controle van vitale functies?",
@@ -55,6 +65,7 @@ export const onderhoudDiensten = [
       "Zo ben je zeker van de duurzaamheid van je wagen, optimaliseer je het verbruik en rijd je altijd veilig.",
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
+    beeld: { src: "/images/werkplaats-oliefilter.jpg", positie: "50% 50%" },
   },
   {
     titel: "Herstellingen",
@@ -64,16 +75,19 @@ export const onderhoudDiensten = [
       "Zo ga jij weer vol vertrouwen, comfort en veiligheid de baan op.",
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
+    beeld: { src: "/images/werkplaats-motor.jpg", positie: "60% 40%" },
+  },
+  {
+    titel: "Banden en depannage",
+    vraag: "Lekke band? Pech op de weg? Nood aan een bandenwissel?",
+    tekst: [
+      "We zorgen voor de juiste banden in elk seizoen, zodat je altijd maximale grip hebt.",
+      "En vaste klanten? Die kunnen beroep doen op onze depannagedienst!",
+    ],
+    knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
+    beeld: { src: "/images/werkplaats-remmen.jpg", positie: "60% 45%" },
   },
 ];
-
-export const onderhoudExtra = {
-  label: "Extra:",
-  tekst: [
-    "We zorgen voor de juiste banden in elk seizoen, zodat je altijd maximale grip hebt.",
-    "En vaste klanten? Die kunnen beroep doen op onze depannagedienst!",
-  ],
-};
 
 export const onderhoudFaq: FaqItem[] = [
   {

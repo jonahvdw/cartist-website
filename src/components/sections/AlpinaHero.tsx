@@ -1,0 +1,557 @@
+"use client";
+
+import { ScrollWijzer } from "@/components/ui/ScrollWijzer";
+import { useEffect, useRef } from "react";
+import { asset, cn } from "@/lib/utils";
+import { Knop, Strepen } from "@/components/ui/basis";
+import { alpinaCrops } from "@/data/alpina-crops";
+
+/**
+ * HERO "ONDERHOUD & HERSTELLINGEN" — naar de inspiratie (screenrecording 3 december):
+ * - de hero blijft staan terwijl je scrolt; de Alpina B3 Touring (motorkap open) draait enkel mee met de scroll:
+ *   van 0° tot 360°, met een gradenteller en een balk (zoals "360°" in de inspiratie);
+ * - de reusachtige, smalle titel ("Jouw persoonlijke pitstop …") schuift mee met de scroll van rechts naar links (niet
+ *   vanzelf); de eyebrow "Onderhoud en herstellingen" staat er klein boven en schuift mee;
+ * - bij het binnenkomen verdwijnen donkere blokken van het midden naar buiten en onthullen de wagen
+ *   (getekend op hetzelfde canvas: geen naden of rasterlijnen);
+ * - rechts een donkere glazen kaart met de ondertitel, de tekst en de knop (op gsm/tablet compact rechtsboven, net boven de wagen).
+ *
+ * BEELD (volgens het pakket "360 Cartist Alpina wagen/Cartist-Hero-Web"):
+ * - de vaste showroom (room.webp, op gsm back.webp) wordt getekend en naar de breedte van het scherm uitgerekt
+ *   (de muren en lichtstrepen opzij schuiven mee, de achterwand blijft achter de wagen);
+ * - daarop de wagen met schaduw als los, transparant beeld: 192 hoeken (000–191), elk bijgesneden; positie en
+ *   formaat per hoek staan in src/data/alpina-crops.ts (referentievlak 1920 × 1080);
+ * - gsm/tablet staand: de staande reeks "mobiel" (192 volledige beelden 1080 × 1920 uit "Cartist-Mobiel-SVG", omgezet
+ *   naar WebP met scripts/alpina-mobiel.mjs) — showroom en wagen in één beeld;
+ * - reeksen: tot 1023 px breed liggend "touch" (192 beelden, licht); daarboven large (4K) of medium,
+ *   en small (enkel de even hoeken) bij databesparing — volgens "Cartist-Hero-Responsive";
+ * - horizontaal slepen of vegen over de wagen draait hem ook (de pagina scrolt mee); verticaal vegen scrolt gewoon;
+ * - enkel de gekozen hoek en een paar naburige beelden worden geladen; tot ze binnen zijn, blijft het dichtstbijzijnde
+ *   geladen beeld staan.
+ * Bestanden: public/images/wagens/alpina-b3/hero/{large,medium,small,touch}/000.webp …, room.webp, back.webp.
+ */
+const FRAMES = 192;
+const KOLOMMEN = 8;
+const RIJEN = 5;
+const INTRO_DUUR = 1700;
+const BLOK_DUUR = 550;
+const ACHTERGROND = "#0d0d11";
+const MAP = "/images/wagens/alpina-b3/hero";
+
+/** Vertraging per blok: van het midden naar buiten, met wat willekeur */
+const blokVertraging = Array.from({ length: KOLOMMEN * RIJEN }, (_, i) => {
+  const k = i % KOLOMMEN;
+  const r = Math.floor(i / KOLOMMEN);
+  const afstand = Math.hypot((k - (KOLOMMEN - 1) / 2) / KOLOMMEN, (r - (RIJEN - 1) / 2) / RIJEN);
+  return 80 + afstand * 850 + (((i * 7919) % 13) / 13) * 220;
+});
+
+const pad = (n: number) => String(n).padStart(3, "0");
+const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const rond = (n: number) => ((n % FRAMES) + FRAMES) % FRAMES;
+const afstand = (a: number, b: number) => Math.min(Math.abs(a - b), FRAMES - Math.abs(a - b));
+type Reeks = "large" | "medium" | "small" | "touch" | "mobiel";
+
+/** Merknamen in de titel die als draaiend embleem getoond worden (de h1 voor Google behoudt de tekst) */
+const MERKLOGO: Record<string, { draai: string; stil: string; klasse: string }> = {
+  bmw: { draai: "/logo/emblemen/BMW-360.svg", stil: "/logo/emblemen/BMW.svg", klasse: "alpina-merklogo-bmw" },
+  mini: { draai: "/logo/emblemen/MINI-360.svg", stil: "/logo/emblemen/MINI.svg", klasse: "alpina-merklogo-mini" },
+};
+
+export function AlpinaHero({
+  eyebrow,
+  titel,
+  label,
+  ondertitel,
+  tekst,
+  knop,
+}: {
+  /** Klein label boven de titel; schuift mee met de titel */
+  eyebrow: string;
+  titel: string;
+  label: string;
+  ondertitel: string;
+  tekst: string[];
+  knop: { label: string; href: string };
+}) {
+  const sectieRef = useRef<HTMLElement>(null);
+  const doekRef = useRef<HTMLCanvasElement>(null);
+  const bandRef = useRef<HTMLDivElement>(null);
+  const gradenRef = useRef<HTMLSpanElement>(null);
+  const balkRef = useRef<HTMLSpanElement>(null);
+
+  // Titel zonder slotpunt in de grote band, woord per woord; "BMW" en "Mini" worden hun logo
+  const bandWoorden = titel.replace(/\.$/, "").split(/\s+/);
+
+  useEffect(() => {
+    const sectieEl = sectieRef.current;
+    const doekEl = doekRef.current;
+    const bandEl = bandRef.current;
+    const ctxEl = doekEl?.getContext("2d");
+    if (!sectieEl || !doekEl || !bandEl || !ctxEl) return;
+    const sectie: HTMLElement = sectieEl;
+    const doek: HTMLCanvasElement = doekEl;
+    const band: HTMLDivElement = bandEl;
+    const ctx: CanvasRenderingContext2D = ctxEl;
+    const rustig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Showroom: wordt één keer per maat uitgerekt op een apart canvas
+    const muur = document.createElement("canvas");
+    const mctx = muur.getContext("2d", { alpha: false })!;
+    let kamer: HTMLImageElement | null = null;
+    // Hulpcanvas voor het autobeeld (randen wegvloeien)
+    const uitsnede = document.createElement("canvas");
+    const lctx = uitsnede.getContext("2d")!;
+    let muurKlaar = false;
+
+    // Maat en compositie (in canvaspixels): S = breedte van het referentievlak (1920) op het scherm, (cx, cy) = midden
+    let S = 0;
+    let cx = 0;
+    let cy = 0;
+    let reeks: Reeks | "" = "";
+    let portret = false;
+    let stap = 1;
+    let serie = 0;
+    let doel = 0;
+    let richting = 1;
+    let getekend = -1;
+    let actief = true;
+    let rafTeken = 0;
+    let bandBreedte = -1; // hoe ver de titelband kan schuiven (gemeten bij de eerste keer en na elke herschaling)
+    const geladen = new Map<number, HTMLImageElement>();
+    const bezig = new Set<number>();
+    const mislukt = new Set<number>();
+
+    const maat = () => {
+      const r = doek.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 4096 / r.width, 4096 / r.height);
+      const w = Math.max(2, Math.round(r.width * dpr));
+      const h = Math.max(2, Math.round(r.height * dpr));
+      doek.width = muur.width = w;
+      doek.height = muur.height = h;
+      const staand = r.width / r.height <= 1.2;
+      const handheld = r.width <= 1023;
+      const desktop = !handheld && !staand;
+      // Gsm/tablet staand: de staande reeks (volledige beelden 1080 × 1920: showroom + wagen), zie tekenMobiel.
+      portret = handheld && staand;
+      // Desktop: de wagen links van het midden (de kaart staat rechts). Gsm/tablet liggend: midden, begrensd op de hoogte.
+      if (desktop) {
+        S = Math.min(w * 0.68, h * 1.3);
+        cx = w * 0.37;
+        cy = h * 0.47;
+      } else {
+        const laag = r.height <= 520;
+        S = Math.min(w * 1.024, h * (laag ? 1.05 : 1.38));
+        cx = w * 0.5;
+        cy = h * (laag ? 0.5 : 0.47);
+      }
+      const spaarstand = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+      const volgende: Reeks = portret ? "mobiel" : handheld ? "touch" : spaarstand ? "small" : S <= 2450 ? "medium" : "large";
+      if (volgende !== reeks) {
+        reeks = volgende;
+        serie++;
+        stap = reeks === "small" ? 2 : 1;
+        geladen.clear();
+        bezig.clear();
+        mislukt.clear();
+        kamer = null;
+        if (reeks !== "mobiel") {
+          const k = new Image();
+          k.onload = () => {
+            kamer = k;
+            muurKlaar = false;
+            plan();
+          };
+          k.src = asset(`${MAP}/${reeks === "small" || reeks === "touch" ? "back" : "room"}.webp`);
+        }
+      }
+      muurKlaar = false;
+      getekend = -1;
+    };
+
+    /** Showroom uitrekken: buitenkant, lichtstreep, zijmuur, achterwand (achter de wagen), en gespiegeld rechts */
+    const tekenMuur = () => {
+      if (!kamer) return;
+      const w = muur.width;
+      const h = muur.height;
+      const a = kamer.naturalWidth;
+      const b = kamer.naturalHeight;
+      const k = (S * 9) / 16;
+      const links = cx - 0.43 * S;
+      const rechts = cx + 0.43 * S;
+      const rest = w - rechts;
+      const dikte = Math.min(0.011 * S, Math.max(1, Math.min(links, rest) * 0.3));
+      const x = [0, links * 0.52 - dikte, links * 0.52 + dikte, links, rechts, w - rest * 0.52 - dikte, w - rest * 0.52 + dikte, w].map(Math.round);
+      const y = [0, cy - 0.44 * k, cy + 0.42 * k, h].map(Math.round);
+      const u = [0, 0.038, 0.058, 0.07, 0.93, 0.942, 0.962, 1];
+      const v = [0, 0.06, 0.92, 1];
+      mctx.fillStyle = ACHTERGROND;
+      mctx.fillRect(0, 0, w, h);
+      mctx.imageSmoothingQuality = "high";
+      for (let i = 0; i < 7; i++)
+        for (let j = 0; j < 3; j++) {
+          const dw = x[i + 1] - x[i];
+          const dh = y[j + 1] - y[j];
+          if (dw <= 0 || dh <= 0) continue;
+          mctx.drawImage(kamer, a * u[i], b * v[j], a * (u[i + 1] - u[i]), b * (v[j + 1] - v[j]), x[i], y[j], dw, dh);
+        }
+      muurKlaar = true;
+    };
+
+    // Intro (donkere blokken)
+    let introStart = rustig ? -Infinity : performance.now();
+
+    function teken(n: number) {
+      const w = doek.width;
+      const h = doek.height;
+      if (!muurKlaar) tekenMuur();
+      if (kamer) ctx.drawImage(muur, 0, 0);
+      else {
+        ctx.fillStyle = ACHTERGROND;
+        ctx.fillRect(0, 0, w, h);
+      }
+      const img = geladen.get(n);
+      if (img && reeks === "mobiel") {
+        // Volledig staand beeld: schermbreed (zo nodig iets breder), de wagen iets onder het midden zodat bovenaan
+        // plaats is voor de kaart; boven- en onderrand vloeien over in het donker
+        const sc = Math.max(w / img.naturalWidth, (h * 0.9) / img.naturalHeight);
+        const bw = img.naturalWidth * sc;
+        const bh = img.naturalHeight * sc;
+        const x = (w - bw) / 2;
+        // De wagen (motorkap ± 33 %, wielen ± 66 % van de beeldhoogte) tussen de kaart en de titel zetten;
+        // de kaart mag de motorkap een klein beetje overlappen
+        const plak = doek.getBoundingClientRect();
+        const dpr = w / Math.max(1, plak.width);
+        const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
+        const kaartOnder = kaartEl ? (kaartEl.getBoundingClientRect().bottom - plak.top) * dpr : h * 0.3;
+        const titelBoven = (band.getBoundingClientRect().top - plak.top) * dpr;
+        const overlap = bh * 0.04;
+        const ruimte = titelBoven - (kaartOnder - overlap);
+        const y = kaartOnder - overlap + ruimte / 2 - bh * 0.5;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, x, y, bw, bh);
+        const vloei = (y0: number, y1: number) => {
+          const g = ctx.createLinearGradient(0, y0, 0, y1);
+          g.addColorStop(0, ACHTERGROND);
+          g.addColorStop(1, "rgb(13 13 17 / 0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, Math.min(y0, y1) - 1, w, Math.abs(y1 - y0) + 2);
+        };
+        if (y > 0) vloei(y, y + bh * 0.08);
+        if (y + bh < h) vloei(y + bh, y + bh * 0.9);
+        getekend = n;
+      } else if (img) {
+        const [x, y, bw, bh] = alpinaCrops[n];
+        const r = S / 1920;
+        // Het bijgesneden autobeeld (met schaduw) eerst apart tekenen en de randen laten wegvloeien,
+        // zodat de rand van de uitsnede niet als een streep of kader op de showroom te zien is
+        const dw = Math.max(1, Math.round(r * bw));
+        const dh = Math.max(1, Math.round(r * bh));
+        if (uitsnede.width !== dw || uitsnede.height !== dh) {
+          uitsnede.width = dw;
+          uitsnede.height = dh;
+        } else lctx.clearRect(0, 0, dw, dh);
+        lctx.globalCompositeOperation = "source-over";
+        lctx.imageSmoothingQuality = "high";
+        lctx.drawImage(img, 0, 0, dw, dh);
+        lctx.globalCompositeOperation = "destination-in";
+        let g = lctx.createLinearGradient(0, 0, dw, 0);
+        g.addColorStop(0, "rgb(0 0 0 / 0)");
+        g.addColorStop(0.06, "#000");
+        g.addColorStop(0.94, "#000");
+        g.addColorStop(1, "rgb(0 0 0 / 0)");
+        lctx.fillStyle = g;
+        lctx.fillRect(0, 0, dw, dh);
+        g = lctx.createLinearGradient(0, 0, 0, dh);
+        g.addColorStop(0, "rgb(0 0 0 / 0)");
+        g.addColorStop(0.05, "#000");
+        g.addColorStop(0.9, "#000");
+        g.addColorStop(1, "rgb(0 0 0 / 0)");
+        lctx.fillStyle = g;
+        lctx.fillRect(0, 0, dw, dh);
+        lctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(uitsnede, Math.round(cx + r * (x - 960)), Math.round(cy + r * (y - 540)));
+        getekend = n;
+      }
+      // Intro: donkere blokken die het beeld onthullen (overlappend getekend: geen naden)
+      const verstreken = performance.now() - introStart;
+      if (verstreken < INTRO_DUUR + 50) {
+        const bwk = w / KOLOMMEN;
+        const bhk = h / RIJEN;
+        for (let i = 0; i < KOLOMMEN * RIJEN; i++) {
+          const t = Math.min(1, Math.max(0, (verstreken - blokVertraging[i]) / BLOK_DUUR));
+          const a = 1 - zacht(t);
+          if (a <= 0) continue;
+          ctx.fillStyle = `rgb(13 13 17 / ${a})`;
+          ctx.fillRect(Math.floor((i % KOLOMMEN) * bwk), Math.floor(Math.floor(i / KOLOMMEN) * bhk), Math.ceil(bwk) + 1, Math.ceil(bhk) + 1);
+        }
+      }
+    }
+
+    // Eén beeld laden (één keer opnieuw proberen bij een fout)
+    const haal = (n: number, s: number, opnieuw = false) => {
+      const img = new Image();
+      img.decoding = "async";
+      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = n === doel ? "high" : "low";
+      img.onerror = () => {
+        if (s !== serie) return;
+        if (!opnieuw) return haal(n, s, true);
+        mislukt.add(n);
+        bezig.delete(n);
+        plan();
+      };
+      img.onload = async () => {
+        try {
+          await img.decode();
+        } catch {
+          /* toch tekenen */
+        }
+        if (s !== serie) return;
+        bezig.delete(n);
+        if (actief) {
+          geladen.set(n, img);
+          plan();
+        }
+      };
+      img.src = asset(`${MAP}/${reeks}/${pad(n)}.webp`);
+    };
+
+    // ——— Scroll → hoek, teller en band; beelden laden en tekenen ———
+    const bijwerken = () => {
+      rafTeken = 0;
+      if (!actief) return;
+      const r = sectie.getBoundingClientRect();
+      const bereik = Math.max(1, r.height - window.innerHeight);
+      const p = Math.min(1, Math.max(0, -r.top / bereik));
+      // Volledige omwenteling; bij 100 % terug op beeld 000
+      const n = rond(stap * Math.round((p * FRAMES) / stap));
+      if (n !== doel) richting = afstand(n, rond(doel + 1)) < afstand(n, rond(doel - 1)) ? 1 : -1;
+      doel = n;
+
+      // Wachtrij: gekozen hoek, dan de buren in de draairichting.
+      // Gsm (staande reeks, lichte beelden): een ruim venster vooruit en achteruit, zodat de draai vloeiend blijft.
+      // Vooruit (in de draairichting) ruimer dan achteruit: bij gewoon scrollen staat het volgende beeld al klaar,
+      // zodat de wagen niet blijft hangen op een oude hoek tot het juiste beeld binnen is.
+      const mobiel = reeks === "mobiel";
+      const vooruit = mobiel ? 16 : reeks === "large" ? 5 : 7;
+      const terug = mobiel ? 16 : 2;
+      const rij = [doel];
+      for (let k = 1; k <= vooruit; k++) {
+        rij.push(rond(doel + k * stap * richting));
+        if (k <= terug) rij.push(rond(doel - k * stap * richting));
+      }
+      if (mobiel) for (let k = 0; k < FRAMES; k += 8) rij.push(k); // grof raster: nooit ver van een geladen beeld
+      if (mislukt.has(doel)) rij.push(0);
+
+      // Dichtstbijzijnde geladen beeld tekenen
+      let beste: number | undefined;
+      for (const i of geladen.keys()) if (beste === undefined || afstand(doel, i) < afstand(doel, beste)) beste = i;
+      const introLoopt = performance.now() - introStart < INTRO_DUUR + 50;
+      if (beste !== undefined && (beste !== getekend || (!muurKlaar && reeks !== "mobiel") || introLoopt)) teken(beste);
+      else if (beste === undefined) teken(-1);
+      // Geheugen: enkel de wachtrij en het getekende beeld bewaren
+      for (const i of geladen.keys()) if (i !== beste && !rij.includes(i)) geladen.delete(i);
+      for (const i of rij) {
+        if (bezig.size >= (i === doel ? 6 : mobiel ? 6 : 4)) break;
+        if (geladen.has(i) || bezig.has(i) || mislukt.has(i)) continue;
+        bezig.add(i);
+        haal(i, serie);
+      }
+
+      // Teller, balk en titelband pas nu bijwerken: eerst schrijven en dan (bij het tekenen) meten zou de browser
+      // dwingen de opmaak midden in het beeld opnieuw te berekenen
+      const graden = `${Math.round(p * 360)}°`;
+      if (gradenRef.current && gradenRef.current.textContent !== graden) gradenRef.current.textContent = graden;
+      if (balkRef.current) balkRef.current.style.transform = `scaleX(${p})`;
+      if (bandBreedte < 0) bandBreedte = Math.max(0, band.scrollWidth - band.clientWidth);
+      band.style.setProperty("--x", `${-p * bandBreedte}px`);
+    };
+    function plan() {
+      if (!rafTeken) rafTeken = requestAnimationFrame(bijwerken);
+    }
+
+    // Intro afspelen (wacht tot de laadintro van de site weg is)
+    let introRaf = 0;
+    const speelIntro = () => {
+      if (rustig) return;
+      cancelAnimationFrame(introRaf);
+      const html = document.documentElement;
+      introStart = Infinity;
+      // De blokken mogen pas wegvallen wanneer er iets te onthullen valt: de eerste hoek van de wagen (en op desktop de
+      // showroom) moet geladen zijn. Bij het herladen gebeurt dat onder het laadscherm van de site, maar bij het klikken
+      // vanaf een andere pagina start de hero meteen; zonder deze wacht liep de intro dan af op een leeg (donker)
+      // canvas en verscheen de wagen pas daarna in één keer. Vangnet: na 4 s toch starten.
+      let wachtSinds = -1;
+      const klaar = () => geladen.size > 0 && (reeks === "mobiel" || kamer !== null);
+      const lus = (nu: number) => {
+        if (wachtSinds < 0) wachtSinds = nu;
+        if (introStart === Infinity && html.dataset.intro !== "actief" && (klaar() || nu - wachtSinds > 4000)) introStart = nu;
+        getekend = -1;
+        plan();
+        if (introStart === Infinity || nu - introStart < INTRO_DUUR + 50) introRaf = requestAnimationFrame(lus);
+      };
+      introRaf = requestAnimationFrame(lus);
+    };
+
+    const herschaal = () => {
+      bandBreedte = -1;
+      maat();
+      plan();
+    };
+    const ro = new ResizeObserver(herschaal);
+    ro.observe(doek);
+    // De titelband wordt breder zodra het lettertype en de merklogo's binnen zijn: dan opnieuw meten
+    const bandRo = new ResizeObserver(() => {
+      bandBreedte = -1;
+      plan();
+    });
+    if (band.firstElementChild) bandRo.observe(band.firstElementChild);
+
+    // Uit beeld: geheugen vrijmaken; terug in beeld: intro opnieuw
+    let inBeeld = true;
+    const waarnemer = new IntersectionObserver(
+      ([e]) => {
+        actief = e.isIntersecting;
+        if (actief) {
+          if (!inBeeld) speelIntro();
+          getekend = -1;
+          plan();
+        } else geladen.clear();
+        inBeeld = actief;
+      },
+      { rootMargin: "200px" },
+    );
+    waarnemer.observe(sectie);
+
+    // ——— Slepen / vegen: horizontaal over de wagen draait hem (de pagina scrolt mee), verticaal scrolt gewoon ———
+    let sleep: { id: number; x: number; y: number; p: number; bezig: boolean } | null = null;
+    const voortgang = () => {
+      const r = sectie.getBoundingClientRect();
+      return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - window.innerHeight)));
+    };
+    const neer = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      sleep = { id: e.pointerId, x: e.clientX, y: e.clientY, p: voortgang(), bezig: false };
+    };
+    const beweeg = (e: PointerEvent) => {
+      if (!sleep || e.pointerId !== sleep.id) return;
+      const dx = sleep.x - e.clientX;
+      const dy = sleep.y - e.clientY;
+      if (!sleep.bezig) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx)) {
+          sleep = null; // verticaal: gewoon scrollen
+          return;
+        }
+        sleep.bezig = true;
+        doek.setPointerCapture(e.pointerId);
+        doek.classList.add("sleept");
+      }
+      const r = sectie.getBoundingClientRect();
+      const bereik = Math.max(1, r.height - window.innerHeight);
+      const p = Math.min(1, Math.max(0, sleep.p + dx / doek.clientWidth));
+      window.scrollTo({ top: window.scrollY + r.top + bereik * p, behavior: "instant" });
+    };
+    const los = () => {
+      sleep = null;
+      doek.classList.remove("sleept");
+    };
+    doek.addEventListener("pointerdown", neer);
+    doek.addEventListener("pointermove", beweeg);
+    doek.addEventListener("pointerup", los);
+    doek.addEventListener("pointercancel", los);
+    doek.addEventListener("lostpointercapture", los);
+
+    window.addEventListener("scroll", plan, { passive: true });
+    herschaal();
+    speelIntro();
+    return () => {
+      serie++;
+      actief = false;
+      ro.disconnect();
+      bandRo.disconnect();
+      waarnemer.disconnect();
+      window.removeEventListener("scroll", plan);
+      doek.removeEventListener("pointerdown", neer);
+      doek.removeEventListener("pointermove", beweeg);
+      doek.removeEventListener("pointerup", los);
+      doek.removeEventListener("pointercancel", los);
+      doek.removeEventListener("lostpointercapture", los);
+      cancelAnimationFrame(rafTeken);
+      cancelAnimationFrame(introRaf);
+      geladen.clear();
+    };
+  }, []);
+
+  const kaart = (
+    <div className="alpina-kaart">
+      <p className="alpina-chip">
+        <Strepen className="h-2.5 w-3 shrink-0" />
+        {label}
+      </p>
+      <p className="alpina-kaart-titel mt-5 text-balance">{ondertitel}</p>
+      <div className="t-intro mt-4 space-y-1 text-white/90">
+        {tekst.map((zin) => (
+          <p key={zin}>{zin}</p>
+        ))}
+      </div>
+      <div className="alpina-kaart-knop mt-7">
+        <Knop href={knop.href} op="zwart">
+          {knop.label}
+        </Knop>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <section ref={sectieRef} className="alpina-hero vlak-donker relative">
+        <h1 className="sr-only">
+          {eyebrow}: {titel}
+        </h1>
+        <div className="alpina-plak">
+          <canvas ref={doekRef} aria-label="BMW Alpina B3 Touring met open motorkap, draait mee terwijl je scrolt" role="img" className="alpina-doek" />
+          <div aria-hidden="true" className="alpina-waas" />
+
+          {/* Gradenteller */}
+          <div aria-hidden="true" className="alpina-graden">
+            <span ref={gradenRef} className="alpina-graden-getal">
+              0°
+            </span>
+            <span className="alpina-graden-baan">
+              <span ref={balkRef} className="alpina-graden-balk" />
+            </span>
+            <span className="alpina-graden-eind">360°</span>
+          </div>
+
+          {/* Reusachtige titel (strepen ervoor) met de eyebrow erboven, uitgelijnd op de J: schuiven samen mee */}
+          <div ref={bandRef} aria-hidden="true" className="alpina-band">
+            <span className="alpina-band-tekst">
+              <span className="alpina-eyebrow">{eyebrow}</span>
+              <Strepen className="alpina-titel-strepen" />
+              <span className="alpina-titel">
+                {bandWoorden.map((woord, i) => {
+                  const merk = MERKLOGO[woord.toLowerCase()];
+                  return merk ? (
+                    // Draaiend embleem (SVG-animatie); bij "beperk beweging" het stilstaande vooraanzicht
+                    <picture key={i} className={cn("alpina-merklogo", merk.klasse)}>
+                      <source media="(prefers-reduced-motion: reduce)" srcSet={asset(merk.stil)} />
+                      <img src={asset(merk.draai)} alt="" draggable={false} />
+                    </picture>
+                  ) : (
+                    <span key={i}>{woord}</span>
+                  );
+                })}
+              </span>
+            </span>
+          </div>
+
+          {/* Kaart: desktop rechts naast de wagen; gsm/tablet compact rechtsboven */}
+          <div className="alpina-kaart-plaats">{kaart}</div>
+
+          <ScrollWijzer />
+        </div>
+      </section>
+    </>
+  );
+}

@@ -1,18 +1,25 @@
-import { Container, Knop, Sectie } from "@/components/ui/basis";
-import { TitelOrnament } from "@/components/sections/Gedeeld";
+import { Container, Knop, Strepen } from "@/components/ui/basis";
 
+/** 404 in de stijl van de homepagina: donkerblauw, label met de strepen, grote titel en een knop. */
 export default function NietGevonden() {
   return (
-    <Sectie>
+    <section className="formulier-sectie vlak-donker relative isolate flex min-h-[80svh] items-center pt-32 pb-20">
       <Container className="max-w-3xl">
-        <TitelOrnament />
-        <h1 className="t-h1">Deze pagina bestaat niet (meer).</h1>
-        <p className="t-intro mt-6 text-tekst-2">Misschien is de wagen ondertussen verkocht, of is de link veranderd.</p>
-        <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-          <Knop href="/">Naar de homepagina</Knop>
-          <Knop href="/aanbod/">Aanbod tweedehands auto’s</Knop>
+        <p className="t-bovenlabel flex items-center gap-3 text-white/70">
+          <Strepen className="h-3.5 w-[17px] shrink-0" />
+          Fout 404
+        </p>
+        <h1 className="t-h1 mt-5 text-balance text-white">Pagina niet gevonden</h1>
+        <p className="t-intro mt-5 text-white/75">Deze pagina bestaat niet (meer). Rij gerust verder via de homepagina.</p>
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Knop href="/" op="zwart">
+            Naar de homepagina
+          </Knop>
+          <Knop href="/aanbod/" op="zwart">
+            Bekijk ons aanbod
+          </Knop>
         </div>
       </Container>
-    </Sectie>
+    </section>
   );
 }

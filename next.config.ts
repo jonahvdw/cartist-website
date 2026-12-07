@@ -12,8 +12,13 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   basePath,
+  // Geen beeldserver (statische export): next/image kiest via een eigen loader vooraf gemaakte webp-versies per
+  // breedte (zie scripts/beelden-optimaliseren.mjs, draait vóór elke build).
   images: {
-    unoptimized: true,
+    loader: "custom",
+    loaderFile: "./src/lib/beeld-loader.ts",
+    deviceSizes: [640, 828, 1080, 1280, 1600, 2048],
+    imageSizes: [128, 256, 384],
   },
   turbopack: {
     rules: {

@@ -1,73 +1,46 @@
 /**
- * REVIEWS
+ * REVIEWS — echte reviews van Cartist op Google en AutoScout24.
  *
- * LET OP: dit zijn VOORBEELDREVIEWS (voorbeeld: true), op vraag geschreven als plaatshouder.
- * Ze tonen een label "Voorbeeldreview" en MOGEN NIET online zolang ze niet vervangen zijn
- * door echte Google-reviews van Cartist (verzonnen reviews zijn in België verboden).
+ * Ze staan in `reviews.json`. Vul of ververs dat bestand met
+ *   node scripts/reviews-importeren.mjs
+ * (leest de Word-bestanden in de map "Reviews", zie README). Zonder reviews verbergt de site de reviewsecties.
+ *
+ * De popup ("Lees meer") toont bij elke review "Ook een tevreden klant worden?" + "Neem contact met ons op".
+ * "onderwerp" (onderhoud / aankoop / algemeen) wordt bijgehouden door het importscript, maar stuurt die knop niet meer.
  */
+import data from "./reviews.json";
 
 export type Review = {
   naam: string;
-  sterren: 1 | 2 | 3 | 4 | 5;
+  /** 1 tot 5, halve sterren kunnen (bv. 4.5) */
+  sterren: number;
   tekst: string;
+  bron: "google" | "autoscout";
+  /** ISO-datum van de review */
+  datum?: string;
   onderwerp: "onderhoud" | "aankoop" | "algemeen";
-  voorbeeld?: boolean;
+  /** Zelf aangepast onderwerp: blijft behouden bij een nieuwe import */
+  onderwerpHandmatig?: boolean;
 };
 
-export const reviews: Review[] = [
-  {
-    naam: "Voorbeeld — Pieter V.",
-    sterren: 5,
-    tekst:
-      "Offerte vooraf gekregen en de factuur klopte tot op de euro. Steven belde zelf toen hij nog iets zag, en legde uit waarom het kon wachten. Zo hoort het.",
-    onderwerp: "onderhoud",
-    voorbeeld: true,
-  },
-  {
-    naam: "Voorbeeld — Sofie D.",
-    sterren: 5,
-    tekst:
-      "Mijn dochter kocht hier haar eerste BMW. Alles werd rustig uitgelegd, zonder druk. Car-Pass, garantie en papieren: Isolde regelde alles.",
-    onderwerp: "aankoop",
-    voorbeeld: true,
-  },
-  {
-    naam: "Voorbeeld — Kurt M.",
-    sterren: 5,
-    tekst:
-      "Na drie garages die niets vonden, had Steven het probleem binnen het uur gevonden. Correcte prijs en een vervangwagen voor de duur van de herstelling.",
-    onderwerp: "onderhoud",
-    voorbeeld: true,
-  },
-  {
-    naam: "Voorbeeld — Els & Johan",
-    sterren: 5,
-    tekst:
-      "De wagen stond op de afgesproken dag blinkend klaar. Een paar weken later belde Steven nog eens om te vragen of alles in orde was. Dat maak je zelden mee.",
-    onderwerp: "aankoop",
-    voorbeeld: true,
-  },
-  {
-    naam: "Voorbeeld — Thomas B.",
-    sterren: 5,
-    tekst:
-      "Geen receptie, geen nummertje. Gewoon een vriendelijk gesprek, een koffie en eerlijk advies. Ze zeiden zelfs wat ik níet moest laten doen.",
-    onderwerp: "algemeen",
-    voorbeeld: true,
-  },
-  {
-    naam: "Voorbeeld — Nathalie R.",
-    sterren: 5,
-    tekst:
-      "Op zaterdag met een platte band gebeld en meteen geholpen. Familiale zaak met echte vakmensen. Ik rij nergens anders meer naartoe.",
-    onderwerp: "algemeen",
-    voorbeeld: true,
-  },
-];
+export const reviews = data as Review[];
 
-/** Google-score volgens de copy (Over ons) */
+/**
+ * Google-reviews over de garage (onderhoud en herstellingen) — voor de onderhoudpagina. Handmatig nagekeken:
+ * reviews die enkel over een aankoop gaan of te algemeen zijn ("Uitstekende service!"), vallen weg.
+ */
+export const garageReviews = reviews.filter((r) => r.bron === "google" && r.onderwerp === "onderhoud");
+
+export const bronNaam: Record<Review["bron"], string> = { google: "Google", autoscout: "AutoScout24" };
+
+/** Google-score (copy Over ons; aantal reviews bijgewerkt naar 145 op vraag van de klant) */
 export const googleScore = {
   score: "4.9/5",
-  aantal: 113,
+  aantal: 145,
   tevreden: "98%",
+};
+
+/** AutoScout24-score (opgegeven door de klant, december 2026). Aantal = de aangeleverde AutoScout24-reviews. */
+export const autoscoutScore = {
+  score: "4.9/5",
 };

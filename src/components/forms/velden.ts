@@ -17,11 +17,5 @@ export const standaardVelden: Veld[] = [
 
 export const contactVelden: Veld[] = [
   ...standaardVelden,
-  {
-    naam: "waarvoor",
-    label: "Waarvoor contacteer je ons?",
-    type: "select",
-    opties: ["Onderhoud of herstelling", "Interesse in een wagen", "Iets anders"],
-  },
-  { naam: "bericht", label: "Je bericht", type: "textarea" },
+  { naam: "bericht", label: "Bericht", type: "textarea" },
 ];

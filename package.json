@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "beelden": "node scripts/beelden-optimaliseren.mjs",
+    "prebuild": "node scripts/beelden-optimaliseren.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

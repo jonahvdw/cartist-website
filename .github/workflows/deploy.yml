@@ -35,6 +35,13 @@ jobs:
           # Bij gebruiker.github.io/repository staat de site in een submap; bij een eigen domein is dit leeg.
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           NEXT_PUBLIC_FORM_ENDPOINT: ${{ vars.NEXT_PUBLIC_FORM_ENDPOINT }}
+          # Op GitHub instellen onder Settings → Secrets and variables → Actions → Variables (zie .env.example).
+          # Zonder NEXT_PUBLIC_SITE_URL blijft de site een testsite (niet vindbaar in Google).
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
+          NEXT_PUBLIC_META_PIXEL_ID: ${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
+          # Adres van de CMS-Worker (zie cms-worker/README.md); leeg = /beheer/ meldt dat het CMS niet gekoppeld is
+          NEXT_PUBLIC_CMS_API: ${{ vars.NEXT_PUBLIC_CMS_API }}
       - name: Leeg .nojekyll-bestand (anders negeert GitHub de map _next)
         run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
