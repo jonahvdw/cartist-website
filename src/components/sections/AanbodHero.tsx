@@ -247,7 +247,113 @@ export function AanbodHero({
     let bandKlaar = false;
     const bandBaan = band.querySelector<HTMLElement>(".aanbod-band-baan")!;
 
+    /*
+     * GSM/TABLET: de zoom door de grafische chip. De foto (met de wegvloeiende randen en de patch erin) staat één keer
+     * klaar als laag, op volle en op halve grootte; bij elk scrollbeeld veranderen enkel de verschuiving en de schaal
+     * (transform) en de dekking van het zwart en de opdruk. Niets wordt per beeld opnieuw getekend. Het canvas haalde
+     * op gsm niet altijd 60 beelden per seconde (bij elk beeld de hele foto opnieuw tekenen). Desktop: het canvas.
+     */
+    const gpu = aanraak ? document.createElement("div") : null;
+    const gpuLaag = (el: HTMLElement) => {
+      Object.assign(el.style, { position: "absolute", left: "0px", top: "0px", transformOrigin: "0 0", willChange: "transform, opacity", visibility: "hidden" });
+      gpu!.appendChild(el);
+      return el;
+    };
+    let fotoLagen: { bron: HTMLImageElement; patch: boolean; vervaag: boolean; lagen: HTMLCanvasElement[] } | null = null;
+    let zwart: HTMLDivElement | null = null;
+    let opdrukLagen: HTMLCanvasElement[] = [];
+    if (gpu) {
+      gpu.setAttribute("aria-hidden", "true");
+      Object.assign(gpu.style, { position: "absolute", inset: "0", zIndex: "1", overflow: "hidden", pointerEvents: "none", background: "#000", opacity: "0" });
+      canvas.after(gpu);
+      canvas.style.visibility = "hidden";
+    }
+    /** Foto als laag (volle en halve grootte), met de patch en de wegvloeiende randen erin */
+    function bouwFoto(bron: HTMLImageElement, vervaag: boolean) {
+      const gepatcht = klaar(patch);
+      if (fotoLagen && fotoLagen.bron === bron && fotoLagen.patch === gepatcht && fotoLagen.vervaag === vervaag) return fotoLagen.lagen;
+      fotoLagen?.lagen.forEach((l) => l.remove());
+      const lagen = [0.5, 1].map((d) => {
+        const l = document.createElement("canvas");
+        l.width = Math.round(bron.naturalWidth * d);
+        l.height = Math.round(bron.naturalHeight * d);
+        const c = l.getContext("2d")!;
+        const f = l.width / 5440;
+        c.imageSmoothingQuality = "high";
+        c.drawImage(bron, 0, 0, l.width, l.height);
+        c.scale(f, f);
+        if (gepatcht) c.drawImage(patch, 2370, 1031, 700, 170);
+        if (vervaag) {
+          const g = c.createLinearGradient(0, 0, 0, 3060);
+          for (const [v, kl] of [[0, "#000"], [0.14, "rgba(0,0,0,0)"], [0.87, "rgba(0,0,0,0)"], [1, "#000"]] as const) g.addColorStop(v, kl);
+          c.fillStyle = g;
+          c.fillRect(0, 0, 5440, 3060);
+        }
+        return gpuLaag(l) as HTMLCanvasElement;
+      });
+      // Zwart en opdruk boven de foto houden
+      if (zwart) gpu!.appendChild(zwart);
+      opdrukLagen.forEach((o) => gpu!.appendChild(o));
+      fotoLagen = { bron, patch: gepatcht, vervaag, lagen };
+      return lagen;
+    }
+    function tekenGpu(t: number) {
+      const bron = achtergrond();
+      if (!bron || !gpu) return;
+      const [x, y, sc, bg, fg] = stand(t, cw, ch);
+      const ratio = cw / Math.max(1, plakEl.clientWidth);
+      gpu.style.opacity = "1";
+      if (!zwart) {
+        zwart = gpuLaag(document.createElement("div")) as HTMLDivElement;
+        Object.assign(zwart.style, { width: "100%", height: "100%", background: "#000", willChange: "opacity" });
+      }
+      if (!opdrukLagen.length) {
+        // Opdruk op twee scherptes: klein (ver weg) en scherp (dichtbij), zodat de chip nooit sterk hoeft te verkleinen
+        const klein = document.createElement("canvas");
+        klein.width = Math.ceil(opdrukVak.b * 0.5);
+        klein.height = Math.ceil(opdrukVak.h * 0.5);
+        const l = klein.getContext("2d")!;
+        l.scale(0.5, 0.5);
+        l.translate(-opdrukVak.x, -opdrukVak.y);
+        tekenOpdruk(l);
+        const scherp = document.createElement("canvas");
+        const bron2 = opdrukBeeld();
+        scherp.width = bron2.width;
+        scherp.height = bron2.height;
+        scherp.getContext("2d")!.drawImage(bron2, 0, 0);
+        opdrukLagen = [gpuLaag(klein) as HTMLCanvasElement, gpuLaag(scherp) as HTMLCanvasElement];
+      }
+      const lagen = bouwFoto(bron, cw / ch < 1.766);
+      const nodig = 5440 * sc; // getekende breedte van de foto, in schermpixels
+      const toon = (lijst: HTMLElement[], gekozen: HTMLElement | null) => lijst.forEach((l) => (l.style.visibility = l === gekozen ? "visible" : "hidden"));
+      if (!fg) {
+        toon(lagen, null);
+        toon(opdrukLagen, null);
+        zwart!.style.visibility = "hidden";
+        return;
+      }
+      // Foto: de kleinste laag die minstens zo breed is als wat getekend wordt
+      const foto = bg ? (lagen.find((l) => l.width >= nodig * 0.95) ?? lagen[lagen.length - 1]) : null;
+      toon(lagen, foto);
+      if (foto) foto.style.transform = `translate3d(${(x / ratio).toFixed(2)}px, ${(y / ratio).toFixed(2)}px, 0) scale(${((sc * 5440) / foto.width / ratio).toFixed(5)})`;
+      zwart!.style.visibility = bg && bg < 1 ? "visible" : "hidden";
+      zwart!.style.opacity = String(bg ? 1 - bg : 0);
+      // Opdruk (bron: het vak rond (2720, 1111) in de coördinaten van de foto)
+      const gepatcht = klaar(patch);
+      const dekking = gepatcht || !bg || bg < 1 ? 0.895 * fg * (gepatcht ? 1 : 1 - bg) : 0;
+      const nodigOpdruk = opdrukVak.b * sc;
+      const opdruk = dekking > 0 ? (opdrukLagen.find((l) => l.width >= nodigOpdruk * 0.95) ?? opdrukLagen[1]) : null;
+      toon(opdrukLagen, opdruk);
+      if (opdruk) {
+        const ox = x + sc * (2720 + opdrukVak.x);
+        const oy = y + sc * (1111 + opdrukVak.y);
+        opdruk.style.transform = `translate3d(${(ox / ratio).toFixed(2)}px, ${(oy / ratio).toFixed(2)}px, 0) scale(${((sc * opdrukVak.b) / opdruk.width / ratio).toFixed(5)}, ${((sc * opdrukVak.h) / opdruk.height / ratio).toFixed(5)})`;
+        opdruk.style.opacity = dekking.toFixed(4);
+      }
+    }
+
     function tekenZoom(t: number) {
+      if (aanraak) return tekenGpu(t);
       const bron = achtergrond();
       if (!bron) return;
       const c = c2d;
@@ -618,6 +724,9 @@ export function AanbodHero({
       cancelAnimationFrame(raf);
       cancelAnimationFrame(lus);
       laatLos();
+      gpu?.remove();
+      canvas.style.visibility = "";
+      Object.assign(plakEl.style, { position: "", top: "", left: "", right: "", zIndex: "" });
     };
   }, []);
 

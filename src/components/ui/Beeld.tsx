@@ -15,8 +15,10 @@ export function Beeld(props: ImageProps) {
   const pad = basis && bron.startsWith(basis) ? bron.slice(basis.length) : bron;
   const srcSet = img.srcSet;
 
+  // Lui geladen foto's (niet de hero's: die moeten er meteen staan) verschijnen zacht zodra ze geladen zijn
+  const laad = img.loading === "lazy" ? { "data-laad": "" } : {};
   // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- dit ís het beeld van next/image (alt via props)
-  const element = <img {...img} />;
+  const element = <img {...img} {...laad} />;
   if (!metAvif.has(pad) || !srcSet) return element;
   return (
     <picture style={{ display: "contents" }}>

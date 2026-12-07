@@ -258,7 +258,7 @@ export function KlembordFormulier({
             <div className="flex items-center justify-between gap-4 border-b border-lijn pb-4">
               <p className="t-bovenlabel text-tekst-2">Contactformulier</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img loading="lazy" decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={32} height={32} className="size-7" />
+              <img decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={32} height={32} className="size-7" />
             </div>
 
             <form ref={formRef} onSubmit={verstuur} className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -344,7 +344,7 @@ export function KlembordFormulier({
         </div>
         <div ref={voorRef} aria-hidden="true" className="klembord-map-voor">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img loading="lazy" decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" className="aspect-square h-auto w-[22%] max-w-12 opacity-90" />
+          <img decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={48} height={48} className="aspect-square h-auto w-[22%] max-w-12 opacity-90" />
         </div>
       </div>
 

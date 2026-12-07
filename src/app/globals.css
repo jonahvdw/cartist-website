@@ -244,6 +244,15 @@ html:is([data-intro="actief"], [data-intro="landen"]) [data-intro-doel] {
   }
 }
 
+/* Foto's: zacht verschijnen zodra ze geladen zijn (zie BeeldWaarnemer.tsx); vangnet na 4 s */
+html[data-js] img[data-laad] {
+  transition: opacity 0.4s ease-out;
+}
+html[data-js] img[data-laad]:not([data-geladen]) {
+  opacity: 0;
+  animation: reveal-vangnet 0s 4s forwards;
+}
+
 /*
  * MOTION — reveal (M1/M2 uit DESIGN.md)
  * Alleen als JavaScript draait (html[data-js]) wordt inhoud even verborgen;
@@ -266,6 +275,17 @@ html[data-js]:not([data-reveal-actief]) [data-reveal]:not([data-zichtbaar]) {
   to {
     opacity: 1;
     translate: 0 0;
+  }
+}
+/* Gsm/tablet: korter en met minder verschuiving (rustiger tijdens het vegen) */
+@media (hover: none), (pointer: coarse) {
+  html[data-js] [data-reveal] {
+    transition:
+      opacity 0.35s ease-out var(--vertraging, 0ms),
+      translate 0.35s ease-out var(--vertraging, 0ms);
+  }
+  html[data-js] [data-reveal]:not([data-zichtbaar]) {
+    translate: 0 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -712,6 +712,8 @@ function InfoKaart({ wagen, className }: { wagen: Wagen; className?: string }) {
           // bij "beperk beweging" het stilstaande vooraanzicht
           <picture className="size-9 shrink-0">
             <source media="(prefers-reduced-motion: reduce)" srcSet={embleem.stil} />
+            {/* Gsm/tablet: dezelfde draai als geanimeerde WebP (de SVG-animatie wordt bij elk beeld herberekend) */}
+            <source media="(hover: none), (pointer: coarse)" srcSet={embleem.gsm} type="image/webp" />
             <img src={embleem.draai} alt="" width={36} height={36} loading="lazy" decoding="async" draggable={false} className="block size-full" />
           </picture>
         )}
@@ -750,9 +752,15 @@ function InfoKaart({ wagen, className }: { wagen: Wagen; className?: string }) {
 }
 
 /** Embleem van het merk naast de titel van de wagen (enkel waar we een logo van hebben) */
-function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string } | { soort: "3d" } | undefined {
+function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string; gsm: string } | { soort: "3d" } | undefined {
   const m = merk.toUpperCase();
-  if (m === "BMW") return { soort: "svg", draai: asset("/logo/emblemen/BMW-360.svg"), stil: asset("/logo/emblemen/BMW.svg") };
+  if (m === "BMW")
+    return {
+      soort: "svg",
+      draai: asset("/logo/emblemen/BMW-360.svg"),
+      stil: asset("/logo/emblemen/BMW.svg"),
+      gsm: asset("/logo/emblemen/BMW-360-gsm.webp"),
+    };
   if (m === "CITROËN" || m === "CITROEN") return { soort: "3d" };
   return undefined;
 }

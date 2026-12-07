@@ -63,9 +63,9 @@ const isMobiel = (r: string) => r.startsWith("mobiel");
 const WERKER = `self.onmessage=async(e)=>{const d=e.data;try{let b;try{b=await createImageBitmap(d.blob,{resizeWidth:d.dw,resizeHeight:d.dh,resizeQuality:"high"})}catch(x){b=await createImageBitmap(d.blob)}if(!d.vervaag&&b.width===d.dw&&b.height===d.dh){self.postMessage({id:d.id,beeld:b},[b]);return}const c=new OffscreenCanvas(d.dw,d.dh);const l=c.getContext("2d");l.imageSmoothingQuality="high";l.drawImage(b,0,0,d.dw,d.dh);b.close();if(d.vervaag){l.globalCompositeOperation="destination-in";let g=l.createLinearGradient(0,0,d.dw,0);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.06,"#000");g.addColorStop(0.94,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh);g=l.createLinearGradient(0,0,0,d.dh);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.05,"#000");g.addColorStop(0.9,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh)}const u=c.transferToImageBitmap();self.postMessage({id:d.id,beeld:u},[u])}catch(x){self.postMessage({id:d.id,fout:true})}};`;
 
 /** Merknamen in de titel die als draaiend embleem getoond worden (de h1 voor Google behoudt de tekst) */
-const MERKLOGO: Record<string, { draai: string; stil: string; klasse: string }> = {
-  bmw: { draai: "/logo/emblemen/BMW-360.svg", stil: "/logo/emblemen/BMW.svg", klasse: "alpina-merklogo-bmw" },
-  mini: { draai: "/logo/emblemen/MINI-360.svg", stil: "/logo/emblemen/MINI.svg", klasse: "alpina-merklogo-mini" },
+const MERKLOGO: Record<string, { draai: string; stil: string; gsm: string; klasse: string }> = {
+  bmw: { draai: "/logo/emblemen/BMW-360.svg", stil: "/logo/emblemen/BMW.svg", gsm: "/logo/emblemen/BMW-360-gsm.webp", klasse: "alpina-merklogo-bmw" },
+  mini: { draai: "/logo/emblemen/MINI-360.svg", stil: "/logo/emblemen/MINI.svg", gsm: "/logo/emblemen/MINI-360-gsm.webp", klasse: "alpina-merklogo-mini" },
 };
 
 export function AlpinaHero({
@@ -104,6 +104,128 @@ export function AlpinaHero({
     const band: HTMLDivElement = bandEl;
     const ctx: CanvasRenderingContext2D = ctxEl;
     const rustig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /*
+     * GSM/TABLET STAAND: de draai als video (public/…/hero/mobiel-draai.mp4, gemaakt met scripts/swift/alpina-video.swift
+     * uit de reeks mobiel-864). De wagen draait vanzelf rond; de videochip speelt dat vloeiend af. Het tekenen van een
+     * schermvullend beeld per scrollstap haalde op gsm maar ± 30 beelden per seconde. De titelband schuift nog steeds
+     * mee met het scrollen; de gradenteller volgt de video. Desktop: ongewijzigd (canvas, zie hieronder).
+     */
+    const doekVak = doek.getBoundingClientRect();
+    const alsVideo =
+      !rustig &&
+      window.matchMedia("(hover: none), (pointer: coarse)").matches &&
+      doekVak.width <= 1023 &&
+      doekVak.width / Math.max(1, doekVak.height) <= 1.2;
+    if (alsVideo) {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.loop = true;
+      video.autoplay = true;
+      video.preload = "auto";
+      for (const a of ["muted", "playsinline", "autoplay", "loop"]) video.setAttribute(a, "");
+      video.setAttribute("aria-hidden", "true");
+      video.poster = asset(`${MAP}/mobiel-draai-affiche.webp`);
+      video.src = asset(`${MAP}/mobiel-draai.mp4`);
+      Object.assign(video.style, { position: "absolute", left: "0px", top: "0px", objectFit: "fill", pointerEvents: "none" });
+      doek.after(video);
+      doek.style.cursor = "default";
+
+      let bandBreedte = -1;
+      // Achtergrond en plaats van de video: zoals het canvas de staande reeks tekende (schermbreed, de wagen tussen de
+      // kaart en de titel)
+      const schik = () => {
+        const p = doek.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        doek.width = Math.max(2, Math.round(p.width * dpr));
+        doek.height = Math.max(2, Math.round(p.height * dpr));
+        ctx.fillStyle = ACHTERGROND;
+        ctx.fillRect(0, 0, doek.width, doek.height);
+        const sc = Math.max(p.width / 1080, (p.height * 0.9) / 1920);
+        const bw = 1080 * sc;
+        const bh = 1920 * sc;
+        const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
+        const kaartOnder = kaartEl ? kaartEl.getBoundingClientRect().bottom - p.top : p.height * 0.3;
+        const titelBoven = band.getBoundingClientRect().top - p.top;
+        const overlap = bh * 0.04;
+        const y = kaartOnder - overlap + (titelBoven - (kaartOnder - overlap)) / 2 - bh * 0.5;
+        Object.assign(video.style, {
+          width: `${bw.toFixed(1)}px`,
+          height: `${bh.toFixed(1)}px`,
+          transform: `translate3d(${((p.width - bw) / 2).toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
+        });
+        bandBreedte = -1;
+      };
+
+      // Titelband: schuift mee met het scrollen (zoals op desktop)
+      let rafBand = 0;
+      const band_ = () => {
+        rafBand = 0;
+        const r = sectie.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - window.innerHeight)));
+        if (bandBreedte < 0) bandBreedte = Math.max(0, band.scrollWidth - band.clientWidth);
+        band.style.setProperty("--x", `${-p * bandBreedte}px`);
+      };
+      const planBand = () => {
+        if (!rafBand) rafBand = requestAnimationFrame(band_);
+      };
+
+      // Gradenteller en balk: volgen de video
+      let rafTel = 0;
+      let zichtbaar = false;
+      let vorigeGraden = "";
+      const tel = () => {
+        rafTel = 0;
+        const d = video.duration;
+        if (d > 0) {
+          const p = (video.currentTime % d) / d;
+          const graden = `${Math.round(p * 360)}°`;
+          if (graden !== vorigeGraden && gradenRef.current) gradenRef.current.textContent = vorigeGraden = graden;
+          if (balkRef.current) balkRef.current.style.transform = `scaleX(${p.toFixed(4)})`;
+        }
+        if (zichtbaar) rafTel = requestAnimationFrame(tel);
+      };
+
+      // Enkel afspelen terwijl de hero in beeld is
+      const waarnemer = new IntersectionObserver(([e]) => {
+        zichtbaar = e.isIntersecting;
+        if (zichtbaar) {
+          video.play().catch(() => {
+            /* geen automatisch afspelen (bv. energiebesparing): de affiche blijft staan */
+          });
+          if (!rafTel) rafTel = requestAnimationFrame(tel);
+        } else video.pause();
+      });
+      waarnemer.observe(sectie);
+      const ro = new ResizeObserver(() => {
+        schik();
+        planBand();
+      });
+      ro.observe(doek);
+      const bandRo = new ResizeObserver(() => {
+        schik();
+        planBand();
+      });
+      if (band.firstElementChild) bandRo.observe(band.firstElementChild);
+      window.addEventListener("scroll", planBand, { passive: true });
+      schik();
+      band_();
+      return () => {
+        waarnemer.disconnect();
+        ro.disconnect();
+        bandRo.disconnect();
+        window.removeEventListener("scroll", planBand);
+        cancelAnimationFrame(rafBand);
+        cancelAnimationFrame(rafTel);
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        video.remove();
+        doek.style.cursor = "";
+      };
+    }
 
     // Showroom: wordt één keer per maat uitgerekt op een apart canvas
     const muur = document.createElement("canvas");
@@ -710,6 +832,8 @@ export function AlpinaHero({
                     // Draaiend embleem (SVG-animatie); bij "beperk beweging" het stilstaande vooraanzicht
                     <picture key={i} className={cn("alpina-merklogo", merk.klasse)}>
                       <source media="(prefers-reduced-motion: reduce)" srcSet={asset(merk.stil)} />
+                      {/* Gsm/tablet: dezelfde draai als geanimeerde WebP (de SVG-animatie wordt bij elk beeld herberekend) */}
+                      <source media="(hover: none), (pointer: coarse)" srcSet={asset(merk.gsm)} type="image/webp" />
                       <img src={asset(merk.draai)} alt="" draggable={false} />
                     </picture>
                   ) : (
