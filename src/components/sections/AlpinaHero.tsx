@@ -517,12 +517,31 @@ export function AlpinaHero({
     };
 
     // ——— Scroll → hoek, teller en band; beelden laden en tekenen ———
+    // Gsm/tablet: de draai volgt het scrollen met een korte, zachte vertraging (zoals de zoom van de aanbod-hero).
+    // Een vinger (en het natrillen na een veeg) geeft onregelmatige scrollstappen; de wagen sprong daar telkens mee
+    // en dat voelde stroef aan. Nu draait hij vloeiend naar de stand van het scrollen (± 0,1 s). Computers: rechtstreeks.
+    const zachtVolgen = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    let glad = -1;
+    let gladTijd = 0;
     const bijwerken = () => {
       rafTeken = 0;
       if (!actief) return;
       const r = sectie.getBoundingClientRect();
       const bereik = Math.max(1, r.height - window.innerHeight);
-      const p = Math.min(1, Math.max(0, -r.top / bereik));
+      const ruw = Math.min(1, Math.max(0, -r.top / bereik));
+      let p = ruw;
+      if (zachtVolgen) {
+        const nu = performance.now();
+        if (glad < 0) glad = ruw;
+        else {
+          const dt = Math.min(64, nu - gladTijd);
+          glad += (ruw - glad) * (1 - Math.exp(-dt / 90));
+          if (Math.abs(ruw - glad) < 0.0005) glad = ruw;
+        }
+        gladTijd = nu;
+        p = glad;
+        if (glad !== ruw) plan();
+      }
       // Volledige omwenteling; bij 100 % terug op beeld 000
       const n = rond(stap * Math.round((p * FRAMES) / stap));
       if (n !== doel) richting = afstand(n, rond(doel + 1)) < afstand(n, rond(doel - 1)) ? 1 : -1;
@@ -631,6 +650,7 @@ export function AlpinaHero({
     const waarnemer = new IntersectionObserver(
       ([e]) => {
         actief = e.isIntersecting;
+        glad = -1;
         if (actief) {
           if (!inBeeld) speelIntro();
           getekend = -1;
