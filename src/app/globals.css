@@ -1156,7 +1156,7 @@ a.formulier-contact:hover {
   /* breedte van het renderkader (1600 × 600); de wagen zelf vult in zijaanzicht ± 82 % daarvan */
   --wagen: 100%;
   --teken-onder: 37%; /* gsm: model boven de wagen, anders verdwijnt het erachter */
-  height: 34rem;
+  height: 23rem; /* gsm: compact, zonder grote witruimte tussen "Ons aanbod" en de wagen */
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
