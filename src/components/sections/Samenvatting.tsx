@@ -494,12 +494,12 @@ export function Samenvatting({
         {/* Sjabloon van de wagen (wordt per regel gekopieerd) */}
         <span ref={autoRef} aria-hidden="true" className="usp-auto usp-auto-sjabloon">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-silhouet-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-silhouet-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
           {/* Draaiende wielen (exact boven de wielen van de silhouet) */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-wiel-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-wiel-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
         </span>
       </div>
     </section>

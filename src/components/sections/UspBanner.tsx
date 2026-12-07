@@ -21,7 +21,7 @@ export function UspBanner() {
       {RONDE.map((usp, i) => (
         <li key={i} className="flex shrink-0 items-center gap-4 pr-8 sm:gap-5 sm:pr-12">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <img loading="lazy" decoding="async"
             src={asset("/logo/cartist-beeldmerk-160.webp")}
             alt=""
             width={160}

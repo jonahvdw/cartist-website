@@ -26,8 +26,9 @@ import { alpinaCrops } from "@/data/alpina-crops";
  * - reeksen: tot 1023 px breed liggend "touch" (192 beelden, licht); daarboven large (4K) of medium,
  *   en small (enkel de even hoeken) bij databesparing — volgens "Cartist-Hero-Responsive";
  * - horizontaal slepen of vegen over de wagen draait hem ook (de pagina scrolt mee); verticaal vegen scrolt gewoon;
- * - enkel de gekozen hoek en een paar naburige beelden worden geladen; tot ze binnen zijn, blijft het dichtstbijzijnde
- *   geladen beeld staan.
+ * - alle hoeken worden als (klein, gecomprimeerd) bestand op de achtergrond binnengehaald zodra de hero in beeld is;
+ *   enkel de hoeken rond de huidige stand worden uitgepakt (zie "BEELDEN VAN DE DRAAI"). Tot een hoek klaarstaat,
+ *   blijft het vorige beeld staan (de wagen draait altijd mee in de scrollrichting).
  * Bestanden: public/images/wagens/alpina-b3/hero/{large,medium,small,touch}/000.webp …, room.webp, back.webp.
  */
 const FRAMES = 192;
@@ -51,6 +52,12 @@ const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2,
 const rond = (n: number) => ((n % FRAMES) + FRAMES) % FRAMES;
 const afstand = (a: number, b: number) => Math.min(Math.abs(a - b), FRAMES - Math.abs(a - b));
 type Reeks = "large" | "medium" | "small" | "touch" | "mobiel";
+
+/**
+ * Achtergrondtaak (web worker) die een stand uitpakt, op tekenmaat zet en (desktop) de randen zacht laat wegvloeien.
+ * Zo gebeurt al dat werk naast het scrollen; de hoofdtaak plaatst enkel nog het kant-en-klare beeld.
+ */
+const WERKER = `self.onmessage=async(e)=>{const d=e.data;try{const b=await createImageBitmap(d.blob,{resizeWidth:d.dw,resizeHeight:d.dh,resizeQuality:"high"});if(!d.vervaag){self.postMessage({id:d.id,beeld:b},[b]);return}const c=new OffscreenCanvas(d.dw,d.dh);const l=c.getContext("2d");l.drawImage(b,0,0);b.close();l.globalCompositeOperation="destination-in";let g=l.createLinearGradient(0,0,d.dw,0);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.06,"#000");g.addColorStop(0.94,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh);g=l.createLinearGradient(0,0,0,d.dh);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(0.05,"#000");g.addColorStop(0.9,"#000");g.addColorStop(1,"rgba(0,0,0,0)");l.fillStyle=g;l.fillRect(0,0,d.dw,d.dh);const u=c.transferToImageBitmap();self.postMessage({id:d.id,beeld:u},[u])}catch(x){self.postMessage({id:d.id,fout:true})}};`;
 
 /** Merknamen in de titel die als draaiend embleem getoond worden (de h1 voor Google behoudt de tekst) */
 const MERKLOGO: Record<string, { draai: string; stil: string; klasse: string }> = {
@@ -114,25 +121,62 @@ export function AlpinaHero({
     let getekend = -1;
     let actief = true;
     let rafTeken = 0;
+    let snelheid = 0;
     let bandBreedte = -1; // hoe ver de titelband kan schuiven (gemeten bij de eerste keer en na elke herschaling)
-    // Gsm (staande reeks): ImageBitmap, zodat het geheugen meteen vrijgegeven kan worden (close) bij het opruimen
-    const geladen = new Map<number, HTMLImageElement | ImageBitmap>();
+    /**
+     * BEELDEN VAN DE DRAAI, in twee lagen:
+     * - pakket: alle standen als gecomprimeerd bestand (Blob). Zodra de hero in (de buurt van het) beeld is, worden ze
+     *   allemaal op de achtergrond binnengehaald, eerst rond de huidige stand. Klein (gsm ± 8 MB) en het zijn dezelfde
+     *   bestanden die anders tijdens het scrollen opgehaald werden; tijdens het draaien is er zo geen netwerk meer nodig.
+     * - klaar: enkel de standen rond de huidige stand, uitgepakt op precies de maat waarop ze getekend worden
+     *   (createImageBitmap: buiten de hoofdtaak). Desktop: met de zacht wegvloeiende randen erin gebakken.
+     * Voorheen werden de standen pas tijdens het scrollen opgehaald (± 9 vooruit): bij vlot scrollen bleef de wagen
+     * dan hangen tot ze binnen waren.
+     */
+    const pakket = new Map<number, Blob>();
+    const ophalen = new Set<number>();
+    const mislukt = new Set<number>();
+    const klaar = new Map<number, ImageBitmap | HTMLCanvasElement>();
+    const uitpakken = new Set<number>();
     const vergeet = (i: number) => {
-      const b = geladen.get(i);
+      const b = klaar.get(i);
       if (b && "close" in b) b.close();
-      geladen.delete(i);
       klaar.delete(i);
     };
-    /**
-     * Voorbereide standen (desktop en liggend): het autobeeld al op schermmaat en met zacht wegvloeiende randen, op een
-     * eigen canvas. Eén keer per stand (en per schermmaat) in plaats van bij elk getekend beeld: tijdens het draaien
-     * moet de browser enkel nog dat canvas plaatsen. Voorheen werd een gedeeld hulpcanvas bij bijna elk beeld van maat
-     * veranderd en opnieuw bewerkt (haperen).
-     */
-    const klaar = new Map<number, { maat: number; canvas: HTMLCanvasElement }>();
-    const bereiden = new Set<number>();
-    const bezig = new Set<number>();
-    const mislukt = new Set<number>();
+    // Achtergrondtaak (zie WERKER); zonder ondersteuning (OffscreenCanvas) gebeurt het in de hoofdtaak zoals voorheen
+    // Meerdere achtergrondtaken (zoveel als er processorkernen vrij zijn, max. 4): de standen worden zo naast elkaar
+    // voorbereid, zoals de browser ook meerdere beelden tegelijk uitpakt
+    const werkers: Worker[] = [];
+    let werkerUrl = "";
+    const wachtend = new Map<number, (b: ImageBitmap | null) => void>();
+    let volgnummer = 0;
+    if (typeof OffscreenCanvas !== "undefined" && "createImageBitmap" in window) {
+      try {
+        werkerUrl = URL.createObjectURL(new Blob([WERKER], { type: "text/javascript" }));
+        const aantal = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+        for (let i = 0; i < aantal; i++) {
+          const w = new Worker(werkerUrl);
+          w.onmessage = (e: MessageEvent<{ id: number; beeld?: ImageBitmap; fout?: boolean }>) => {
+            const klaarMet = wachtend.get(e.data.id);
+            wachtend.delete(e.data.id);
+            klaarMet?.(e.data.beeld ?? null);
+          };
+          werkers.push(w);
+        }
+      } catch {
+        werkers.length = 0;
+      }
+    }
+    const werker = werkers.length > 0;
+    const viaWerker = (blob: Blob, dw: number, dh: number, vervaag: boolean) =>
+      new Promise<ImageBitmap | null>((klaarMet) => {
+        const id = ++volgnummer;
+        wachtend.set(id, klaarMet);
+        werkers[id % werkers.length].postMessage({ id, blob, dw, dh, vervaag });
+      });
+
+    /** Positie van de kaart en de titel (gsm): één keer meten, niet bij elk getekend beeld */
+    let plaats: { kaartOnder: number; titelBoven: number } | null = null;
 
     const maat = () => {
       const r = doek.getBoundingClientRect();
@@ -165,8 +209,8 @@ export function AlpinaHero({
         reeks = volgende;
         serie++;
         stap = reeks === "small" ? 2 : 1;
-        [...geladen.keys()].forEach(vergeet);
-        bezig.clear();
+        pakket.clear();
+        ophalen.clear();
         mislukt.clear();
         kamer = null;
         if (reeks !== "mobiel") {
@@ -181,26 +225,81 @@ export function AlpinaHero({
       }
       muurKlaar = false;
       getekend = -1;
-      // Nieuwe schermmaat: de voorbereide standen opnieuw maken (gebeurt vanzelf bij het tekenen)
-      if (klaar.size && [...klaar.values()][0].maat !== S) klaar.clear();
+      plaats = null;
+      // Nieuwe schermmaat: de standen opnieuw uitpakken op de nieuwe maat (de bestanden zelf blijven)
+      [...klaar.keys()].forEach(vergeet);
+      maatTeller++;
+    };
+    let maatTeller = 0;
+
+    /** Gsm: maat waarop een volledig staand beeld (1080 × 1920) getekend wordt */
+    const mobielMaat = () => {
+      const sc = Math.max(doek.width / 1080, (doek.height * 0.9) / 1920);
+      return [Math.round(1080 * sc), Math.round(1920 * sc)] as const;
     };
 
-    /** Stand n voorbereiden: verkleinen (indien mogelijk buiten de hoofdtaak) en de randen laten wegvloeien */
-    async function bereidVoor(n: number, img: HTMLImageElement | ImageBitmap) {
-      const [, , bw, bh] = alpinaCrops[n];
-      const r = S / 1920;
-      const dw = Math.max(1, Math.round(r * bw));
-      const dh = Math.max(1, Math.round(r * bh));
-      const maatNu = S;
-      let bron: HTMLImageElement | ImageBitmap = img;
-      if ("createImageBitmap" in window && img instanceof HTMLImageElement) {
+    /** Bestand → beeld op tekenmaat (buiten de hoofdtaak waar de browser dat kan) */
+    async function decodeer(blob: Blob, bw: number, bh: number): Promise<ImageBitmap | HTMLImageElement> {
+      if ("createImageBitmap" in window) {
         try {
-          bron = await createImageBitmap(img, { resizeWidth: dw, resizeHeight: dh, resizeQuality: "high" });
+          return await createImageBitmap(blob, { resizeWidth: bw, resizeHeight: bh, resizeQuality: "high" });
         } catch {
-          bron = img;
+          try {
+            return await createImageBitmap(blob);
+          } catch {
+            /* hieronder via een gewoon beeld */
+          }
         }
       }
-      if (maatNu !== S || !geladen.has(n)) return; // intussen herschaald of niet meer nodig
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return img;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    /** Stand n uitpakken op tekenmaat; desktop: met de zacht wegvloeiende randen erin */
+    async function pakUit(n: number) {
+      const blob = pakket.get(n);
+      if (!blob) return;
+      const s0 = serie;
+      const m0 = maatTeller;
+      let dw: number;
+      let dh: number;
+      if (reeks === "mobiel") [dw, dh] = mobielMaat();
+      else {
+        const [, , bw, bh] = alpinaCrops[n];
+        const r = S / 1920;
+        dw = Math.max(1, Math.round(r * bw));
+        dh = Math.max(1, Math.round(r * bh));
+      }
+      if (werker) {
+        const beeld = await viaWerker(blob, dw, dh, reeks !== "mobiel");
+        if (beeld && (s0 !== serie || m0 !== maatTeller || !actief)) {
+          beeld.close();
+          return;
+        }
+        if (beeld) {
+          klaar.set(n, beeld);
+          plan();
+          return;
+        }
+        // Mislukt in de achtergrondtaak: hieronder in de hoofdtaak
+      }
+      const bron = await decodeer(blob, dw, dh);
+      if (s0 !== serie || m0 !== maatTeller || !actief) {
+        if ("close" in bron) bron.close();
+        return;
+      }
+      if (reeks === "mobiel" && "close" in bron && bron.width === dw) {
+        klaar.set(n, bron);
+        plan();
+        return;
+      }
       const c = document.createElement("canvas");
       c.width = dw;
       c.height = dh;
@@ -208,22 +307,24 @@ export function AlpinaHero({
       l.imageSmoothingQuality = "high";
       l.drawImage(bron, 0, 0, dw, dh);
       if ("close" in bron) bron.close();
-      l.globalCompositeOperation = "destination-in";
-      let g = l.createLinearGradient(0, 0, dw, 0);
-      g.addColorStop(0, "rgb(0 0 0 / 0)");
-      g.addColorStop(0.06, "#000");
-      g.addColorStop(0.94, "#000");
-      g.addColorStop(1, "rgb(0 0 0 / 0)");
-      l.fillStyle = g;
-      l.fillRect(0, 0, dw, dh);
-      g = l.createLinearGradient(0, 0, 0, dh);
-      g.addColorStop(0, "rgb(0 0 0 / 0)");
-      g.addColorStop(0.05, "#000");
-      g.addColorStop(0.9, "#000");
-      g.addColorStop(1, "rgb(0 0 0 / 0)");
-      l.fillStyle = g;
-      l.fillRect(0, 0, dw, dh);
-      klaar.set(n, { maat: maatNu, canvas: c });
+      if (reeks !== "mobiel") {
+        l.globalCompositeOperation = "destination-in";
+        let g = l.createLinearGradient(0, 0, dw, 0);
+        g.addColorStop(0, "rgb(0 0 0 / 0)");
+        g.addColorStop(0.06, "#000");
+        g.addColorStop(0.94, "#000");
+        g.addColorStop(1, "rgb(0 0 0 / 0)");
+        l.fillStyle = g;
+        l.fillRect(0, 0, dw, dh);
+        g = l.createLinearGradient(0, 0, 0, dh);
+        g.addColorStop(0, "rgb(0 0 0 / 0)");
+        g.addColorStop(0.05, "#000");
+        g.addColorStop(0.9, "#000");
+        g.addColorStop(1, "rgb(0 0 0 / 0)");
+        l.fillStyle = g;
+        l.fillRect(0, 0, dw, dh);
+      }
+      klaar.set(n, c);
       plan();
     }
 
@@ -268,28 +369,28 @@ export function AlpinaHero({
         ctx.fillStyle = ACHTERGROND;
         ctx.fillRect(0, 0, w, h);
       }
-      const img = geladen.get(n);
-      if (img && reeks === "mobiel") {
-        // Volledig staand beeld: schermbreed (zo nodig iets breder), de wagen iets onder het midden zodat bovenaan
-        // plaats is voor de kaart; boven- en onderrand vloeien over in het donker
-        const iw = "naturalWidth" in img ? img.naturalWidth : img.width;
-        const ih = "naturalHeight" in img ? img.naturalHeight : img.height;
-        const sc = Math.max(w / iw, (h * 0.9) / ih);
-        const bw = iw * sc;
-        const bh = ih * sc;
-        const x = (w - bw) / 2;
-        // De wagen (motorkap ± 33 %, wielen ± 66 % van de beeldhoogte) tussen de kaart en de titel zetten;
-        // de kaart mag de motorkap een klein beetje overlappen
-        const plak = doek.getBoundingClientRect();
-        const dpr = w / Math.max(1, plak.width);
-        const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
-        const kaartOnder = kaartEl ? (kaartEl.getBoundingClientRect().bottom - plak.top) * dpr : h * 0.3;
-        const titelBoven = (band.getBoundingClientRect().top - plak.top) * dpr;
+      const beeld = klaar.get(n);
+      if (beeld && reeks === "mobiel") {
+        // Volledig staand beeld (al op tekenmaat uitgepakt): schermbreed, de wagen tussen de kaart en de titel; boven-
+        // en onderrand vloeien over in het donker
+        const bw = beeld.width;
+        const bh = beeld.height;
+        const x = Math.round((w - bw) / 2);
+        if (!plaats) {
+          // De wagen (motorkap ± 33 %, wielen ± 66 % van de beeldhoogte) tussen de kaart en de titel; de kaart mag de
+          // motorkap een klein beetje overlappen. Eén keer gemeten (opnieuw na herschalen).
+          const plak = doek.getBoundingClientRect();
+          const dpr = w / Math.max(1, plak.width);
+          const kaartEl = sectie.querySelector(".alpina-kaart-plaats");
+          plaats = {
+            kaartOnder: kaartEl ? (kaartEl.getBoundingClientRect().bottom - plak.top) * dpr : h * 0.3,
+            titelBoven: (band.getBoundingClientRect().top - plak.top) * dpr,
+          };
+        }
         const overlap = bh * 0.04;
-        const ruimte = titelBoven - (kaartOnder - overlap);
-        const y = kaartOnder - overlap + ruimte / 2 - bh * 0.5;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, x, y, bw, bh);
+        const ruimte = plaats.titelBoven - (plaats.kaartOnder - overlap);
+        const y = Math.round(plaats.kaartOnder - overlap + ruimte / 2 - bh * 0.5);
+        ctx.drawImage(beeld, x, y);
         const vloei = (y0: number, y1: number) => {
           const g = ctx.createLinearGradient(0, y0, 0, y1);
           g.addColorStop(0, ACHTERGROND);
@@ -300,18 +401,11 @@ export function AlpinaHero({
         if (y > 0) vloei(y, y + bh * 0.08);
         if (y + bh < h) vloei(y + bh, y + bh * 0.9);
         getekend = n;
-      } else if (img) {
+      } else if (beeld) {
         const [x, y] = alpinaCrops[n];
         const r = S / 1920;
-        const vb = klaar.get(n);
-        if (vb && vb.maat === S) {
-          ctx.drawImage(vb.canvas, Math.round(cx + r * (x - 960)), Math.round(cy + r * (y - 540)));
-          getekend = n;
-        } else if (!bereiden.has(n)) {
-          // Nog niet voorbereid (bv. net herschaald): nu voorbereiden; tot dan blijft het vorige beeld staan
-          bereiden.add(n);
-          bereidVoor(n, img).finally(() => bereiden.delete(n));
-        }
+        ctx.drawImage(beeld, Math.round(cx + r * (x - 960)), Math.round(cy + r * (y - 540)));
+        getekend = n;
       }
       // Intro: donkere blokken die het beeld onthullen (overlappend getekend: geen naden)
       const verstreken = performance.now() - introStart;
@@ -328,44 +422,38 @@ export function AlpinaHero({
       }
     }
 
-    // Eén beeld laden (één keer opnieuw proberen bij een fout)
-    const haal = (n: number, s: number, opnieuw = false) => {
-      const img = new Image();
-      img.decoding = "async";
-      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = n === doel ? "high" : "low";
-      img.onerror = () => {
-        if (s !== serie) return;
-        if (!opnieuw) return haal(n, s, true);
-        mislukt.add(n);
-        bezig.delete(n);
-        plan();
-      };
-      img.onload = async () => {
-        try {
-          await img.decode();
-        } catch {
-          /* toch tekenen */
+    /** Eén stand als bestand binnenhalen (één keer opnieuw proberen bij een fout) */
+    const haal = (n: number, opnieuw = false) => {
+      const s0 = serie;
+      ophalen.add(n);
+      fetch(asset(`${MAP}/${reeks}/${pad(n)}.webp`), { priority: afstand(n, doel) <= 3 ? "high" : "low" } as RequestInit)
+        .then((res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.blob();
+        })
+        .then((blob) => {
+          if (s0 !== serie) return;
+          pakket.set(n, blob);
+          ophalen.delete(n);
+          plan();
+        })
+        .catch(() => {
+          if (s0 !== serie) return;
+          ophalen.delete(n);
+          if (!opnieuw) return haal(n, true);
+          mislukt.add(n);
+          plan();
+        });
+    };
+
+    /** Alle standen binnenhalen, eerst die rond de huidige stand (in de draairichting); max. 6 tegelijk */
+    const haalVolgende = () => {
+      for (let k = 0; k <= FRAMES / 2 && ophalen.size < 6; k++)
+        for (const i of [rond(doel + k * stap * richting), rond(doel - k * stap * richting)]) {
+          if (ophalen.size >= 6) break;
+          if (i % stap || pakket.has(i) || ophalen.has(i) || mislukt.has(i)) continue;
+          haal(i);
         }
-        if (s !== serie) return;
-        let beeld: HTMLImageElement | ImageBitmap = img;
-        if (reeks === "mobiel" && "createImageBitmap" in window) {
-          try {
-            beeld = await createImageBitmap(img);
-          } catch {
-            beeld = img;
-          }
-          if (s !== serie) return;
-        }
-        bezig.delete(n);
-        if (actief) {
-          geladen.set(n, beeld);
-          if (reeks !== "mobiel" && !bereiden.has(n)) {
-            bereiden.add(n);
-            bereidVoor(n, img).finally(() => bereiden.delete(n));
-          } else plan();
-        }
-      };
-      img.src = asset(`${MAP}/${reeks}/${pad(n)}.webp`);
     };
 
     // ——— Scroll → hoek, teller en band; beelden laden en tekenen ———
@@ -378,29 +466,25 @@ export function AlpinaHero({
       // Volledige omwenteling; bij 100 % terug op beeld 000
       const n = rond(stap * Math.round((p * FRAMES) / stap));
       if (n !== doel) richting = afstand(n, rond(doel + 1)) < afstand(n, rond(doel - 1)) ? 1 : -1;
+      // Snelheid (standen per beeld, uitgevlakt): hoe sneller je scrolt, hoe verder vooruit er uitgepakt wordt
+      snelheid = snelheid * 0.7 + afstand(n, doel) * 0.3;
       doel = n;
 
-      // Wachtrij: gekozen hoek, dan de buren in de draairichting.
-      // Gsm (staande reeks, lichte beelden): een ruim venster vooruit en achteruit, zodat de draai vloeiend blijft.
-      // Vooruit (in de draairichting) ruimer dan achteruit: bij gewoon scrollen staat het volgende beeld al klaar,
-      // zodat de wagen niet blijft hangen op een oude hoek tot het juiste beeld binnen is.
+      // Uitgepakt houden: de gekozen stand en de buren, ruimer in de draairichting. De bestanden zijn al binnen, dus
+      // dit is enkel nog uitpakken (snel, buiten de hoofdtaak).
       const mobiel = reeks === "mobiel";
-      // Gsm: kleiner venster dan voorheen (± 24 beelden van 1080 × 1920 in plaats van ± 57): minder dan de helft van
-      // het geheugen, zodat Safari de pagina niet meer afsluit en herlaadt tijdens het scrollen
-      const vooruit = mobiel ? 9 : reeks === "large" ? 5 : 7;
-      const terug = mobiel ? 3 : 2;
+      const vooruit = Math.min(mobiel ? 28 : 20, (mobiel ? 12 : reeks === "large" ? 6 : 9) + Math.round(snelheid * 4));
+      const terug = mobiel ? 4 : 3;
       const rij = [doel];
       for (let k = 1; k <= vooruit; k++) {
         rij.push(rond(doel + k * stap * richting));
         if (k <= terug) rij.push(rond(doel - k * stap * richting));
       }
-      if (mobiel) for (let k = 0; k < FRAMES; k += 16) rij.push(k); // grof raster: nooit ver van een geladen beeld
-      if (mislukt.has(doel)) rij.push(0);
 
       // Welk beeld tekenen? Het doel zelf als het klaarstaat. Anders het klaarstaande beeld dat het dichtst bij het
       // doel ligt, maar enkel op de weg van het getekende beeld naar het doel: de wagen draait zo altijd mee in de
       // richting van het scrollen en springt nooit naar een stand ver ernaast (om daarna terug te springen).
-      const bruikbaar = (i: number) => geladen.has(i) && (mobiel || klaar.get(i)?.maat === S);
+      const bruikbaar = (i: number) => klaar.has(i);
       let beste: number | undefined = bruikbaar(doel) ? doel : undefined;
       if (beste === undefined && getekend >= 0 && bruikbaar(getekend)) {
         beste = getekend;
@@ -413,19 +497,19 @@ export function AlpinaHero({
       }
       // Nog niets getekend (begin): het dichtstbijzijnde klaarstaande beeld
       if (beste === undefined)
-        for (const i of geladen.keys()) if (bruikbaar(i) && (beste === undefined || afstand(doel, i) < afstand(doel, beste))) beste = i;
+        for (const i of klaar.keys()) if (beste === undefined || afstand(doel, i) < afstand(doel, beste)) beste = i;
       const introLoopt = performance.now() - introStart < INTRO_DUUR + 50;
       if (beste !== undefined && (beste !== getekend || (!muurKlaar && reeks !== "mobiel") || introLoopt)) teken(beste);
       else if (beste === undefined) teken(-1);
-      // Geheugen: enkel de wachtrij en het getekende beeld bewaren
-      for (const i of geladen.keys())
-        if (i !== beste && i !== getekend && !rij.includes(i)) vergeet(i);
+      // Geheugen: enkel het venster en het getekende beeld uitgepakt houden
+      for (const i of [...klaar.keys()]) if (i !== beste && i !== getekend && !rij.includes(i)) vergeet(i);
       for (const i of rij) {
-        if (bezig.size >= (i === doel ? 6 : mobiel ? 6 : 4)) break;
-        if (geladen.has(i) || bezig.has(i) || mislukt.has(i)) continue;
-        bezig.add(i);
-        haal(i, serie);
+        if (uitpakken.size >= 6) break;
+        if (klaar.has(i) || uitpakken.has(i) || !pakket.has(i)) continue;
+        uitpakken.add(i);
+        pakUit(i).finally(() => uitpakken.delete(i));
       }
+      haalVolgende();
 
       // Teller, balk en titelband pas nu bijwerken: eerst schrijven en dan (bij het tekenen) meten zou de browser
       // dwingen de opmaak midden in het beeld opnieuw te berekenen
@@ -451,10 +535,10 @@ export function AlpinaHero({
       // vanaf een andere pagina start de hero meteen; zonder deze wacht liep de intro dan af op een leeg (donker)
       // canvas en verscheen de wagen pas daarna in één keer. Vangnet: na 4 s toch starten.
       let wachtSinds = -1;
-      const klaar = () => geladen.size > 0 && (reeks === "mobiel" || kamer !== null);
+      const eersteKlaar = () => klaar.size > 0 && (reeks === "mobiel" || kamer !== null);
       const lus = (nu: number) => {
         if (wachtSinds < 0) wachtSinds = nu;
-        if (introStart === Infinity && html.dataset.intro !== "actief" && (klaar() || nu - wachtSinds > 4000)) introStart = nu;
+        if (introStart === Infinity && html.dataset.intro !== "actief" && (eersteKlaar() || nu - wachtSinds > 4000)) introStart = nu;
         getekend = -1;
         plan();
         if (introStart === Infinity || nu - introStart < INTRO_DUUR + 50) introRaf = requestAnimationFrame(lus);
@@ -472,6 +556,7 @@ export function AlpinaHero({
     // De titelband wordt breder zodra het lettertype en de merklogo's binnen zijn: dan opnieuw meten
     const bandRo = new ResizeObserver(() => {
       bandBreedte = -1;
+      plaats = null; // de titel kan verschoven zijn: de wagen opnieuw tussen kaart en titel zetten
       plan();
     });
     if (band.firstElementChild) bandRo.observe(band.firstElementChild);
@@ -485,7 +570,7 @@ export function AlpinaHero({
           if (!inBeeld) speelIntro();
           getekend = -1;
           plan();
-        } else [...geladen.keys()].forEach(vergeet);
+        } else [...klaar.keys()].forEach(vergeet);
         inBeeld = actief;
       },
       { rootMargin: "200px" },
@@ -548,7 +633,9 @@ export function AlpinaHero({
       doek.removeEventListener("lostpointercapture", los);
       cancelAnimationFrame(rafTeken);
       cancelAnimationFrame(introRaf);
-      [...geladen.keys()].forEach(vergeet);
+      [...klaar.keys()].forEach(vergeet);
+      werkers.forEach((w) => w.terminate());
+      if (werkerUrl) URL.revokeObjectURL(werkerUrl);
     };
   }, []);
 

@@ -43,7 +43,7 @@ export function Pijnpunt({
           <div data-reveal="" className="mx-auto">
             {afbeelding && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <img loading="lazy" decoding="async"
                 src={asset(afbeelding.src)}
                 alt={afbeelding.alt}
                 width={88}

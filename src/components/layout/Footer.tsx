@@ -22,7 +22,7 @@ function ReviewBadge({ logo, score, tekst }: { logo: string; score: string; teks
   return (
     <p className="inline-flex items-center gap-3 rounded-full border border-white/12 bg-white/5 py-2 pr-4 pl-2.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={asset(logo)} alt="" className="size-7 rounded-full bg-white object-contain p-1" />
+      <img loading="lazy" decoding="async" src={asset(logo)} alt="" className="size-7 rounded-full bg-white object-contain p-1" />
       <span className="text-sm">
         <span className="inline-flex items-center gap-1 font-[650] text-white">
           {score.replace(".", ",")}
@@ -138,11 +138,11 @@ export function Footer() {
         <span className="usp-streep absolute inset-0" />
         <span className="footer-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-silhouet-wit-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-silhouet-wit-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="footer-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="footer-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="footer-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
+          <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="footer-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
         </span>
       </div>
 

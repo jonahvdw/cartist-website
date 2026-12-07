@@ -258,7 +258,7 @@ export function KlembordFormulier({
             <div className="flex items-center justify-between gap-4 border-b border-lijn pb-4">
               <p className="t-bovenlabel text-tekst-2">Contactformulier</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={32} height={32} className="size-7" />
+              <img loading="lazy" decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={32} height={32} className="size-7" />
             </div>
 
             <form ref={formRef} onSubmit={verstuur} className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -344,18 +344,18 @@ export function KlembordFormulier({
         </div>
         <div ref={voorRef} aria-hidden="true" className="klembord-map-voor">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" className="aspect-square h-auto w-[22%] max-w-12 opacity-90" />
+          <img loading="lazy" decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" className="aspect-square h-auto w-[22%] max-w-12 opacity-90" />
         </div>
       </div>
 
       {/* De wagen die de map wegbrengt */}
       <div ref={autoRef} aria-hidden="true" className="klembord-auto">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={asset("/images/cartist/auto-silhouet-wit-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
+        <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-silhouet-wit-660.webp")} alt="" className="absolute inset-0 size-full" draggable={false} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
+        <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[13.18%] h-[51%] w-[13.82%]" draggable={false} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
+        <img loading="lazy" decoding="async" src={asset("/images/cartist/auto-wiel-wit-92.webp")} alt="" className="usp-wiel absolute top-[46.98%] left-[72.45%] h-[51%] w-[13.82%]" draggable={false} />
       </div>
 
       {/* Bedankt */}
