@@ -2523,6 +2523,13 @@ main > .ooh.vlak-donker:first-child {
   .diensten-paneel,
   .diensten-paneel > div > div { transition: none; }
 }
+/* Gsm/tablet: het antwoord verschijnt meteen op zijn plaats met een korte vervaging (het glijdend openklappen
+   herberekende bij elk beeld de hele pagina eronder en haperde) */
+@media (hover: none), (pointer: coarse) {
+  .diensten-paneel { transition: none; }
+  .diensten-paneel > div > div { transition: opacity 0.25s ease; }
+  .diensten-item.is-open .diensten-paneel > div > div { transition-delay: 0s; }
+}
 
 /* ============================================================
    COOKIEMELDING (CookieMelding.tsx): donker blauw glas onderaan; op gsm over de volle breedte.

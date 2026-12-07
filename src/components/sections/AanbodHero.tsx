@@ -414,6 +414,9 @@ export function AanbodHero({
       aanbodKlaar = true;
       cancelAnimationFrame(lus);
       lus = 0;
+      // Het beeld tijdens de hele finale vast op het scherm (position: fixed): het inkrimpen van de hero en het
+      // terugzetten van de scroll gaven op een iPhone één wit beeld (flits) en het natrillen deed het beeld schokken
+      Object.assign(plakEl.style, { position: "fixed", top: "0px", left: "0px", right: "0px", zIndex: "1" });
       krimp("is-finale");
       // Wie in één ruk voorbij de hero scrolde, komt terug op de hero: de finale moet in beeld spelen
       const heroBoven = Math.round(sec.getBoundingClientRect().top + window.scrollY);
@@ -490,15 +493,15 @@ export function AanbodHero({
       kop.style.transform = "";
       kop.animate([{ opacity: 0, transform: "translate3d(0, -1.5rem, 0)" }, { opacity: 1, transform: "none" }], {
         duration: 650,
-        delay: 350,
+        delay: 200,
         easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
         fill: "forwards",
       });
       await new Promise<void>((klaar) => {
         const stap = (nu: number) => {
           const t = klem((nu - start) / duur);
-          // Zacht in, zacht uit
-          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          // Meteen vertrekken en zacht uitlopen (zacht in liet het beeld een halve seconde zwart)
+          const e = 1 - Math.pow(1 - t, 3);
           tekenZoom(1 - e);
           if (t < 1) requestAnimationFrame(stap);
           else klaar();
@@ -513,6 +516,7 @@ export function AanbodHero({
     /** Eindstand: beginbeeld met de titel en de lopende band met de USP's; de animatie speelt niet opnieuw */
     function zetEindstand() {
       laatLos();
+      Object.assign(plakEl.style, { position: "", top: "", left: "", right: "", zIndex: "" });
       afgerond = true;
       aanbodKlaar = true;
       sec.classList.add("is-klaar");

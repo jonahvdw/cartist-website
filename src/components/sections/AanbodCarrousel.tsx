@@ -31,6 +31,8 @@ const FRAMES = 121;
 const ZIJ = 60; // zijaanzicht
 const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rechts recht van voren, links recht van achteren
 /** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
+/** Aanraakscherm (gsm/tablet): lichtere weergave van de draai */
+const aanraakScherm = () => typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches;
 const OVERGANG_MS = 1100; // ms per dia (was 1400: iets vlotter)
 const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -135,7 +137,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     }
     if (!beeld || sleutel === r.getekend) return;
     const { width: w, height: h } = r.canvas;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = aanraakScherm() ? "low" : "high";
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(beeld, 0, 0, w, h);
     r.getekend = sleutel;
@@ -241,7 +243,9 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     let gestopt = false;
     const gekozen = terugvallen.current.find(Boolean)?.currentSrc ?? "";
     const canvas0 = renders.current[0].canvas;
-    const breedte = gekozen.includes("/720/")
+    // Gsm/tablet: altijd de lichtere 720-reeks (kleiner tekenvlak, sneller uitpakken: de draai haalde op gsm maar
+    // ± 30 beelden/s)
+    const breedte = aanraakScherm() || gekozen.includes("/720/")
       ? 720
       : gekozen.includes("/1200/")
         ? 1200
