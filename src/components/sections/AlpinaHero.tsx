@@ -97,7 +97,8 @@ export function AlpinaHero({
     const sectieEl = sectieRef.current;
     const doekEl = doekRef.current;
     const bandEl = bandRef.current;
-    const ctxEl = doekEl?.getContext("2d");
+    // Ondoorzichtig tekenvlak (achtergrond en beelden dekken alles): goedkoper om samen te stellen, zeker op gsm
+    const ctxEl = doekEl?.getContext("2d", { alpha: false });
     if (!sectieEl || !doekEl || !bandEl || !ctxEl) return;
     const sectie: HTMLElement = sectieEl;
     const doek: HTMLCanvasElement = doekEl;

@@ -103,7 +103,8 @@ export function AanbodHero({
     const sec: HTMLElement = s;
     const plakEl: HTMLDivElement = pl;
     const canvas: HTMLCanvasElement = cv;
-    const ctx = canvas.getContext("2d");
+    // Ondoorzichtig tekenvlak (alles wordt telkens volledig overschilderd): goedkoper om samen te stellen
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     const c2d: CanvasRenderingContext2D = ctx;
 
@@ -255,7 +256,9 @@ export function AanbodHero({
      */
     const gpu = aanraak ? document.createElement("div") : null;
     const gpuLaag = (el: HTMLElement) => {
-      Object.assign(el.style, { position: "absolute", left: "0px", top: "0px", transformOrigin: "0 0", willChange: "transform, opacity", visibility: "hidden" });
+      // Verbergen met opacity (niet visibility): de laag blijft zo klaarstaan in de grafische chip en hoeft bij het
+      // wisselen tussen de halve en de volle foto niet opnieuw opgeladen te worden (dat gaf een schokje)
+      Object.assign(el.style, { position: "absolute", left: "0px", top: "0px", transformOrigin: "0 0", willChange: "transform, opacity", opacity: "0" });
       gpu!.appendChild(el);
       return el;
     };
@@ -325,19 +328,18 @@ export function AanbodHero({
       }
       const lagen = bouwFoto(bron, cw / ch < 1.766);
       const nodig = 5440 * sc; // getekende breedte van de foto, in schermpixels
-      const toon = (lijst: HTMLElement[], gekozen: HTMLElement | null) => lijst.forEach((l) => (l.style.visibility = l === gekozen ? "visible" : "hidden"));
+      const toon = (lijst: HTMLElement[], gekozen: HTMLElement | null) => lijst.forEach((l) => (l.style.opacity = l === gekozen ? "1" : "0"));
       if (!fg) {
         toon(lagen, null);
         toon(opdrukLagen, null);
-        zwart!.style.visibility = "hidden";
+        zwart!.style.opacity = "0";
         return;
       }
       // Foto: de kleinste laag die minstens zo breed is als wat getekend wordt
       const foto = bg ? (lagen.find((l) => l.width >= nodig * 0.95) ?? lagen[lagen.length - 1]) : null;
       toon(lagen, foto);
       if (foto) foto.style.transform = `translate3d(${(x / ratio).toFixed(2)}px, ${(y / ratio).toFixed(2)}px, 0) scale(${((sc * 5440) / foto.width / ratio).toFixed(5)})`;
-      zwart!.style.visibility = bg && bg < 1 ? "visible" : "hidden";
-      zwart!.style.opacity = String(bg ? 1 - bg : 0);
+      zwart!.style.opacity = bg && bg < 1 ? (1 - bg).toFixed(4) : "0";
       // Opdruk (bron: het vak rond (2720, 1111) in de coördinaten van de foto)
       const gepatcht = klaar(patch);
       const dekking = gepatcht || !bg || bg < 1 ? 0.895 * fg * (gepatcht ? 1 : 1 - bg) : 0;
