@@ -31,14 +31,42 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
     const fotoVak = fotoRef.current!;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     /*
-     * Gsm en tablet: dezelfde beweging, maar zonder dat de opmaak bij elk scrollbeeld verandert. De foto staat op de
-     * volle grootte van het podium; wat zichtbaar is bepaalt een uitsnede (clip-path) en het in-/uitzoomen een schaal
-     * (transform, door de grafische chip). Voorheen veranderden positie en afmetingen van de foto bij elk beeld: de
-     * browser moest dan telkens de opmaak herberekenen en de hele foto opnieuw schalen (haperen op gsm).
+     * Gsm en tablet: dezelfde beweging, volledig door de grafische chip (niets wordt per scrollbeeld opnieuw getekend):
+     * - de foto staat stil op de volle grootte van het podium en zoomt mee met een schaal (transform);
+     * - een wit masker met een afgeronde opening (een vlak met een enorme witte box-shadow) bepaalt wat zichtbaar is;
+     *   het masker schuift en schaalt van het vak naar (iets meer dan) het hele podium;
+     * - een wit dek schuift bij het verschijnen omhoog (de foto gaat van onder naar boven open).
+     * Voorheen veranderden de afmetingen of de uitsnede van de foto bij elk beeld: op gsm moest die telkens volledig
+     * opnieuw getekend worden (haperen).
      */
     const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
-    let vorm = { boven: 0, rechts: 0, onder: 0, links: 0, b: 1, h: 1 };
+    let vorm = { boven: 0, links: 0, vb: 1, vh: 1, b: 1, h: 1 };
     const beeld = () => fotoVak.querySelector("img");
+    let masker: HTMLDivElement | null = null;
+    let dek: HTMLDivElement | null = null;
+    if (aanraak) {
+      const laag = (extra: Partial<CSSStyleDeclaration>) => {
+        const el = document.createElement("div");
+        el.setAttribute("aria-hidden", "true");
+        Object.assign(el.style, {
+          position: "absolute",
+          left: "0px",
+          top: "0px",
+          zIndex: "1",
+          pointerEvents: "none",
+          transformOrigin: "0 0",
+          willChange: "transform",
+          ...extra,
+        });
+        fotoVak.after(el);
+        return el;
+      };
+      dek = laag({ background: "#fff" });
+      masker = laag({ borderRadius: "24px", boxShadow: "0 0 0 300vmax #fff" });
+      Object.assign(fotoVak.style, { top: "0px", right: "0px", bottom: "0px", left: "0px", borderRadius: "0px", clipPath: "none" });
+      const img = beeld();
+      if (img) img.style.willChange = "transform";
+    }
     sectie.dataset.scroll = "";
 
     const klem = (v: number) => Math.min(1, Math.max(0, v));
@@ -52,7 +80,8 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       podium.style.setProperty("--vak-rechts", `${p.right - v.right}px`);
       podium.style.setProperty("--vak-onder", `${p.bottom - v.bottom}px`);
       podium.style.setProperty("--vak-links", `${v.left - p.left}px`);
-      vorm = { boven: v.top - p.top, rechts: p.right - v.right, onder: p.bottom - v.bottom, links: v.left - p.left, b: p.width, h: p.height };
+      vorm = { boven: v.top - p.top, links: v.left - p.left, vb: v.width, vh: v.height, b: p.width, h: p.height };
+      for (const el of [masker, dek]) if (el) Object.assign(el.style, { width: `${v.width}px`, height: `${v.height}px` });
     };
 
     const teken = () => {
@@ -63,36 +92,33 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       const verschijn = klem((vh * 0.85 - r.top) / (vh * 0.7));
       // 2. Groeien: tijdens het vastzetten (de sectie is hoger dan het scherm)
       const groei = klem(-r.top / Math.max(1, r.height - vh) / 0.85);
-      if (aanraak) {
-        // Vak (afgerond) dat van de plaatshouder naar het hele podium groeit; de foto erin schaalt mee
-        const g = 1 - groei;
-        const boven = vorm.boven * g;
-        const rechts = vorm.rechts * g;
-        const onder = vorm.onder * g;
-        const links = vorm.links * g;
-        const b = Math.max(1, vorm.b - links - rechts);
-        const h = Math.max(1, vorm.h - boven - onder);
-        const straal = 24 * g;
-        fotoVak.style.clipPath = `inset(${(boven + (1 - verschijn) * h).toFixed(1)}px ${rechts.toFixed(1)}px ${onder.toFixed(1)}px ${links.toFixed(1)}px round ${straal.toFixed(1)}px)`;
-        const schaal = Math.max(b / vorm.b, h / vorm.h);
+      // Tekst (titel en body schuiven weg) en desktopfoto: via CSS
+      podium.style.setProperty("--verschijn", verschijn.toFixed(4));
+      podium.style.setProperty("--groei", groei.toFixed(4));
+      if (masker && dek) {
+        // Opening: van het vak naar 12 % ruimer dan het podium (de afgeronde hoeken vallen dan buiten beeld)
+        const m = 0.12;
+        const lerp = (a: number, b: number) => a + (b - a) * groei;
+        const x = lerp(vorm.links, -vorm.b * m);
+        const y = lerp(vorm.boven, -vorm.h * m);
+        const b = lerp(vorm.vb, vorm.b * (1 + 2 * m));
+        const h = lerp(vorm.vh, vorm.h * (1 + 2 * m));
+        masker.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${(b / vorm.vb).toFixed(4)}, ${(h / vorm.vh).toFixed(4)})`;
+        dek.style.transform = `translate3d(${vorm.links.toFixed(1)}px, ${(vorm.boven - verschijn * vorm.vh).toFixed(1)}px, 0)`;
+        dek.style.visibility = verschijn >= 1 ? "hidden" : "";
+        // Foto: vult de opening (zoals voorheen: in het vak niet extra ingezoomd)
+        const zb = Math.min(b, vorm.b), zh = Math.min(h, vorm.h);
+        const zx = Math.max(x, 0), zy = Math.max(y, 0);
+        const schaal = Math.max(zb / vorm.b, zh / vorm.h);
         const img = beeld();
         if (img)
-          img.style.transform = `translate3d(${(links + b / 2 - vorm.b / 2).toFixed(1)}px, ${(boven + h / 2 - vorm.h / 2).toFixed(1)}px, 0) scale(${schaal.toFixed(4)})`;
-      } else {
-        podium.style.setProperty("--verschijn", verschijn.toFixed(4));
-        podium.style.setProperty("--groei", groei.toFixed(4));
+          img.style.transform = `translate3d(${(zx + zb / 2 - vorm.b / 2).toFixed(1)}px, ${(zy + zh / 2 - vorm.h / 2).toFixed(1)}px, 0) scale(${schaal.toFixed(4)})`;
       }
     };
     const plan = () => {
       if (!frame) frame = requestAnimationFrame(teken);
     };
 
-    if (aanraak) {
-      // Foto vast op de volle grootte van het podium (de CSS-variant met bewegende randen geldt dan niet)
-      Object.assign(fotoVak.style, { top: "0px", right: "0px", bottom: "0px", left: "0px", borderRadius: "0px" });
-      const img = beeld();
-      if (img) img.style.willChange = "transform";
-    }
     meet();
     teken();
     const waarnemer = new ResizeObserver(() => {
@@ -106,6 +132,8 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       window.removeEventListener("scroll", plan);
       cancelAnimationFrame(frame);
       delete sectie.dataset.scroll;
+      masker?.remove();
+      dek?.remove();
       if (aanraak) {
         Object.assign(fotoVak.style, { top: "", right: "", bottom: "", left: "", borderRadius: "", clipPath: "" });
         const img = beeld();

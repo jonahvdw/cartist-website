@@ -2906,12 +2906,14 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   /* Vaste kleuren (de golf loopt op gsm niet door): de grote, groeiende tekst hoeft zo niet bij elk beeld opnieuw
      getekend te worden. De overgang van zwart naar kleur blijft (zwarte kopie die wegvloeit, hieronder). */
   .samenvatting-kortom .kortom-letter,
-  .samenvatting-kortom.kleur .kortom-letter {
+  .samenvatting-kortom.kleur .kortom-letter,
+  .kortom-maat .kortom-letter {
     position: relative;
     animation: none;
     color: var(--vast);
   }
-  .samenvatting-kortom .kortom-letter::after {
+  .samenvatting-kortom .kortom-letter::after,
+  .kortom-maat .kortom-letter::after {
     content: attr(data-letter);
     position: absolute;
     left: 0;
@@ -2920,7 +2922,8 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
     pointer-events: none;
     transition: opacity 1.2s ease;
   }
-  .samenvatting-kortom.kleur .kortom-letter::after {
+  .samenvatting-kortom.kleur .kortom-letter::after,
+  .kortom-maat.kleur .kortom-letter::after {
     opacity: 0;
   }
 }

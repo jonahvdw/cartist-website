@@ -53,7 +53,7 @@ const zacht = (t: number) => t * t * (3 - 2 * t);
 /** Camerastand voor zoomvoortgang t op een doek van w×h: [x, y, schaal, achtergrond, opdruk] */
 /** Zoom van de eerste en laatste stand (zie aanbodStanden) en de beginzoom op een staand scherm */
 const Z_MAX = aanbodStanden[aanbodStanden.length - 1][0];
-const MOBIEL_START = 2.0;
+const MOBIEL_START = 1.5;
 
 function stand(t: number, w: number, h: number) {
   const i = t * LAATSTE;
@@ -186,6 +186,35 @@ export function AanbodHero({
       return c;
     };
 
+    /*
+     * Verkleinde versies (1/2, 1/4, 1/8) van de foto, één keer gemaakt (buiten de hoofdtaak). Bij elk scrollbeeld
+     * wordt de versie getekend die het dichtst bij de getekende grootte ligt, en enkel het stuk dat in beeld is.
+     * Voorheen werd bij elk beeld de volledige foto (2720 of 5440 px breed) met de hoogste kwaliteit verkleind.
+     */
+    const niveaus = new Map<HTMLImageElement, (ImageBitmap | HTMLImageElement)[]>();
+    const maakNiveaus = (img: HTMLImageElement) => {
+      if (niveaus.has(img) || !("createImageBitmap" in window)) return;
+      niveaus.set(img, [img]);
+      const W = img.naturalWidth, H = img.naturalHeight;
+      Promise.all(
+        [8, 4, 2].map((d) =>
+          createImageBitmap(img, { resizeWidth: Math.round(W / d), resizeHeight: Math.round(H / d), resizeQuality: "high" }).catch(() => null),
+        ),
+      ).then((lagen) => {
+        const ok = lagen.filter((l): l is ImageBitmap => !!l);
+        niveaus.set(img, [...ok, img]);
+      });
+    };
+    /** Kleinste versie die minstens zo breed is als wat getekend wordt */
+    const niveauVoor = (img: HTMLImageElement, breedte: number) => {
+      const lijst = niveaus.get(img);
+      if (!lijst) {
+        if (img.complete && img.naturalWidth) maakNiveaus(img);
+        return img;
+      }
+      return lijst.find((l) => l.width >= breedte * 0.95) ?? img;
+    };
+
     /** Scherpste beeld dat al geladen is */
     function achtergrond() {
       const f = fotos[soort];
@@ -233,7 +262,13 @@ export function AanbodHero({
       c.imageSmoothingQuality = "high";
       const gepatcht = klaar(patch);
       if (bg) {
-        c.drawImage(bron, 0, 0, 5440, 3060);
+        // Enkel het stuk van de foto dat in beeld is, uit de passende verkleinde versie
+        const bronBeeld = niveauVoor(bron, 5440 * sc);
+        const f = bronBeeld.width / 5440;
+        const px0 = Math.max(0, -x / sc), py0 = Math.max(0, -y / sc);
+        const px1 = Math.min(5440, (cw - x) / sc), py1 = Math.min(3060, (ch - y) / sc);
+        if (px1 > px0 && py1 > py0)
+          c.drawImage(bronBeeld, px0 * f, py0 * f, (px1 - px0) * f, (py1 - py0) * f, px0, py0, px1 - px0, py1 - py0);
         if (gepatcht) c.drawImage(patch, 2370, 1031, 700, 170);
         // Smallere schermen: boven- en onderrand van de foto zacht laten overlopen in het zwart
         if (cw / ch < 1.766) {

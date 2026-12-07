@@ -259,6 +259,17 @@ export function Samenvatting({
     let stand = { top: 0, extra: 1, knopDy: 0, groei: KNOP_GROEI, woorden: [] as { dx: number; dy: number; k: number }[] };
     let frame = 0;
     let wasGroot = false;
+    /*
+     * Gsm en tablet: de groei omgekeerd. De grote versie (die de site al heeft om de eindposities te meten) is wat je
+     * ziet zodra de groei begint: eerst verkleind op de plaats van de kleine zin, daarna groeiend naar haar echte
+     * grootte. Verkleinen kan de grafische chip zonder opnieuw te tekenen (en de tekst blijft scherp); de kleine zin
+     * vergroten moest op gsm bij elk scrollbeeld opnieuw getekend worden.
+     */
+    const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    if (aanraak) {
+      maat.style.zIndex = "10";
+      groot.forEach((w) => Object.assign(w.style, { transformOrigin: "0 0", willChange: "transform" }));
+    }
 
     const meet = () => {
       const vh = window.innerHeight;
@@ -321,10 +332,21 @@ export function Samenvatting({
       const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // zacht in en uit
       vervaag.style.opacity = String(1 - Math.min(1, p * 1.8));
       vervaag.style.pointerEvents = p > 0.4 ? "none" : "";
-      klein.forEach((w, i) => {
-        const s = stand.woorden[i];
-        w.style.transform = p > 0 && s ? `translate(${s.dx * e}px, ${s.dy * e}px) scale(${1 + (s.k - 1) * e})` : "";
-      });
+      if (aanraak) {
+        tekst.style.visibility = p > 0 ? "hidden" : "";
+        maat.style.visibility = p > 0 ? "visible" : "";
+        maat.classList.toggle("kleur", p > 0);
+        groot.forEach((w, i) => {
+          const s = stand.woorden[i];
+          if (!s) return;
+          const f = 1 - e;
+          w.style.transform = `translate3d(${(-s.dx * f).toFixed(2)}px, ${(-s.dy * f).toFixed(2)}px, 0) scale(${((1 + (s.k - 1) * e) / s.k).toFixed(5)})`;
+        });
+      } else
+        klein.forEach((w, i) => {
+          const s = stand.woorden[i];
+          w.style.transform = p > 0 && s ? `translate(${s.dx * e}px, ${s.dy * e}px) scale(${1 + (s.k - 1) * e})` : "";
+        });
       knopVak.style.transform = p > 0 ? `translateY(${stand.knopDy * e}px) scale(${1 + (stand.groei - 1) * e})` : "";
       // Kleurgolf: loopt vanaf het moment dat "Kortom" begint te groeien
       tekst.classList.toggle("kleur", p > 0);
@@ -361,6 +383,9 @@ export function Samenvatting({
       delete sectie.dataset.pin;
       sectie.style.height = "";
       klein.forEach((w) => (w.style.transform = ""));
+      groot.forEach((w) => Object.assign(w.style, { transform: "", transformOrigin: "", willChange: "" }));
+      Object.assign(maat.style, { zIndex: "", visibility: "" });
+      tekst.style.visibility = "";
       knopVak.style.transform = "";
       vervaag.style.opacity = "";
     };

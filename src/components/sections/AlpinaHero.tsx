@@ -21,7 +21,7 @@ import { alpinaCrops } from "@/data/alpina-crops";
  *   (de muren en lichtstrepen opzij schuiven mee, de achterwand blijft achter de wagen);
  * - daarop de wagen met schaduw als los, transparant beeld: 192 hoeken (000–191), elk bijgesneden; positie en
  *   formaat per hoek staan in src/data/alpina-crops.ts (referentievlak 1920 × 1080);
- * - gsm/tablet staand: de staande reeks "mobiel" (192 volledige beelden 1080 × 1920 uit "Cartist-Mobiel-SVG", omgezet
+ * - gsm/tablet staand: de staande reeks "mobiel-864" (864 × 1536) of "mobiel" (1080 × 1920) (192 volledige beelden uit "Cartist-Mobiel-SVG", omgezet
  *   naar WebP met scripts/alpina-mobiel.mjs) — showroom en wagen in één beeld;
  * - reeksen: tot 1023 px breed liggend "touch" (192 beelden, licht); daarboven large (4K) of medium,
  *   en small (enkel de even hoeken) bij databesparing — volgens "Cartist-Hero-Responsive";
@@ -51,7 +51,9 @@ const pad = (n: number) => String(n).padStart(3, "0");
 const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const rond = (n: number) => ((n % FRAMES) + FRAMES) % FRAMES;
 const afstand = (a: number, b: number) => Math.min(Math.abs(a - b), FRAMES - Math.abs(a - b));
-type Reeks = "large" | "medium" | "small" | "touch" | "mobiel";
+type Reeks = "large" | "medium" | "small" | "touch" | "mobiel" | "mobiel-864";
+/** Staande gsm-reeks (volledige beelden met showroom), in welke resolutie ook */
+const isMobiel = (r: string) => r.startsWith("mobiel");
 
 /**
  * Achtergrondtaak (web worker) die een stand uitpakt, op tekenmaat zet en (desktop) de randen zacht laat wegvloeien.
@@ -205,7 +207,20 @@ export function AlpinaHero({
         cy = h * (laag ? 0.5 : 0.47);
       }
       const spaarstand = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-      const volgende: Reeks = portret ? "mobiel" : handheld ? "touch" : spaarstand ? "small" : S <= 2450 ? "medium" : "large";
+      // Gsm staand: de lichtere reeks (864 × 1536, sneller uit te pakken) zolang die minstens zo breed is als wat
+      // getekend wordt; anders de volle reeks (1080 × 1920)
+      const mobielNodig = Math.round(1080 * Math.max(w / 1080, (h * 0.9) / 1920));
+      const volgende: Reeks = portret
+        ? mobielNodig <= 864
+          ? "mobiel-864"
+          : "mobiel"
+        : handheld
+          ? "touch"
+          : spaarstand
+            ? "small"
+            : S <= 2450
+              ? "medium"
+              : "large";
       if (volgende !== reeks) {
         reeks = volgende;
         serie++;
@@ -214,7 +229,7 @@ export function AlpinaHero({
         ophalen.clear();
         mislukt.clear();
         kamer = null;
-        if (reeks !== "mobiel") {
+        if (!isMobiel(reeks)) {
           const k = new Image();
           k.onload = () => {
             kamer = k;
@@ -271,7 +286,7 @@ export function AlpinaHero({
       const m0 = maatTeller;
       let dw: number;
       let dh: number;
-      if (reeks === "mobiel") [dw, dh] = mobielMaat();
+      if (isMobiel(reeks)) [dw, dh] = mobielMaat();
       else {
         const [, , bw, bh] = alpinaCrops[n];
         const r = S / 1920;
@@ -279,7 +294,7 @@ export function AlpinaHero({
         dh = Math.max(1, Math.round(r * bh));
       }
       if (werker) {
-        const beeld = await viaWerker(blob, dw, dh, reeks !== "mobiel");
+        const beeld = await viaWerker(blob, dw, dh, !isMobiel(reeks));
         if (beeld && (s0 !== serie || m0 !== maatTeller || !actief)) {
           beeld.close();
           return;
@@ -296,7 +311,7 @@ export function AlpinaHero({
         if ("close" in bron) bron.close();
         return;
       }
-      if (reeks === "mobiel" && "close" in bron && bron.width === dw) {
+      if (isMobiel(reeks) && "close" in bron && bron.width === dw) {
         klaar.set(n, bron);
         plan();
         return;
@@ -308,7 +323,7 @@ export function AlpinaHero({
       l.imageSmoothingQuality = "high";
       l.drawImage(bron, 0, 0, dw, dh);
       if ("close" in bron) bron.close();
-      if (reeks !== "mobiel") {
+      if (!isMobiel(reeks)) {
         l.globalCompositeOperation = "destination-in";
         let g = l.createLinearGradient(0, 0, dw, 0);
         g.addColorStop(0, "rgb(0 0 0 / 0)");
@@ -371,7 +386,7 @@ export function AlpinaHero({
         ctx.fillRect(0, 0, w, h);
       }
       const beeld = klaar.get(n);
-      if (beeld && reeks === "mobiel") {
+      if (beeld && isMobiel(reeks)) {
         // Volledig staand beeld (al op tekenmaat uitgepakt): schermbreed, de wagen tussen de kaart en de titel; boven-
         // en onderrand vloeien over in het donker
         const bw = beeld.width;
@@ -473,7 +488,7 @@ export function AlpinaHero({
 
       // Uitgepakt houden: de gekozen stand en de buren, ruimer in de draairichting. De bestanden zijn al binnen, dus
       // dit is enkel nog uitpakken (snel, buiten de hoofdtaak).
-      const mobiel = reeks === "mobiel";
+      const mobiel = isMobiel(reeks);
       const vooruit = Math.min(mobiel ? 28 : 20, (mobiel ? 12 : reeks === "large" ? 6 : 9) + Math.round(snelheid * 4));
       const terug = mobiel ? 4 : 3;
       const rij = [doel];
@@ -500,7 +515,7 @@ export function AlpinaHero({
       if (beste === undefined)
         for (const i of klaar.keys()) if (beste === undefined || afstand(doel, i) < afstand(doel, beste)) beste = i;
       const introLoopt = performance.now() - introStart < INTRO_DUUR + 50;
-      if (beste !== undefined && (beste !== getekend || (!muurKlaar && reeks !== "mobiel") || introLoopt)) teken(beste);
+      if (beste !== undefined && (beste !== getekend || (!muurKlaar && !isMobiel(reeks)) || introLoopt)) teken(beste);
       else if (beste === undefined) teken(-1);
       // Geheugen: enkel het venster en het getekende beeld uitgepakt houden
       for (const i of [...klaar.keys()]) if (i !== beste && i !== getekend && !rij.includes(i)) vergeet(i);
@@ -536,7 +551,7 @@ export function AlpinaHero({
       // vanaf een andere pagina start de hero meteen; zonder deze wacht liep de intro dan af op een leeg (donker)
       // canvas en verscheen de wagen pas daarna in één keer. Vangnet: na 4 s toch starten.
       let wachtSinds = -1;
-      const eersteKlaar = () => klaar.size > 0 && (reeks === "mobiel" || kamer !== null);
+      const eersteKlaar = () => klaar.size > 0 && (isMobiel(reeks) || kamer !== null);
       const lus = (nu: number) => {
         if (wachtSinds < 0) wachtSinds = nu;
         if (introStart === Infinity && html.dataset.intro !== "actief" && (eersteKlaar() || nu - wachtSinds > 4000)) introStart = nu;
