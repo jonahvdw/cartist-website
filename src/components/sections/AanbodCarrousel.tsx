@@ -46,7 +46,7 @@ const frameVoor = (o: number) => Math.max(0, Math.min(FRAMES - 1, Math.round(ZIJ
 type Beeld = ImageBitmap | HTMLImageElement;
 type Render = {
   canvas: HTMLCanvasElement | null;
-  /** Scherpe frames (1200 of 720 px), alle 121 */
+  /** Scherpe frames (1200 of 720 px): enkel de rustposities en die rond de huidige stand (zie "Frames laden") */
   frames: (Beeld | null)[];
   /** Snelle laag (480 px), elk 3e frame: meteen geladen, zodat slepen vanaf het begin vloeiend is */
   snel: (Beeld | null)[];
@@ -66,6 +66,12 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
   const diaRefs = useRef<(HTMLDivElement | null)[]>([]);
   const sleepRef = useRef<HTMLDivElement>(null);
   const renders = useRef<Render[]>(wagens.map(() => ({ canvas: null, frames: [], snel: [], doel: ZIJ, getekend: "" })));
+  /** Vraagt scherpe frames rond stand f van wagen i aan (gezet door het laad-effect) */
+  const vraagRef = useRef<((i: number, f: number) => void) | null>(null);
+  /** Laadt in rust de scherpe frames voor de volgende overgang (dia k → k + 1) */
+  const voorbereidRef = useRef<((k: number) => void) | null>(null);
+  /** Stand van elke wagen bij de vorige tekening: enkel scherpe frames aanvragen als een wagen even stilstaat */
+  const vorigDoel = useRef<number[]>([]);
   /** Het startbeeld per wagen (zonder JavaScript, en tot het canvas getekend is) */
   const terugvallen = useRef<(HTMLImageElement | null)[]>([]);
 
@@ -111,6 +117,11 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
       }
       return -1;
     };
+    // Scherp frame van deze stand nog niet in het geheugen en de wagen staat even stil (bv. vasthouden tijdens het
+    // slepen): aanvragen, met de buren erbij. Tijdens de beweging niet: dan vult de snelle laag de gaten (anders werden
+    // bij elke overgang honderden beelden geladen en meteen weer weggegooid).
+    if (!r.frames[r.doel] && vorigDoel.current[i] === r.doel) vraagRef.current?.(i, r.doel);
+    vorigDoel.current[i] = r.doel;
     const m = dichtste(r.frames);
     const sn = dichtste(r.snel);
     let sleutel = "";
@@ -170,6 +181,8 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
       }
       tekenen();
       if (sleep.current || pos.current !== doel.current) frame.current = requestAnimationFrame(tik);
+      // In rust: alvast de scherpe frames voor de volgende overgang klaarzetten
+      else voorbereidRef.current?.(Math.round(pos.current));
     };
     frame.current = requestAnimationFrame(tik);
   }, [tekenen]);
@@ -211,7 +224,8 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
    *    daarna voor alle wagens de drie rustposities — recht van voren (000, rechts), zijaanzicht (060, midden), recht van
    *    achteren (120, links). Zo staat elke wagen bij het laden én na elke overgang meteen juist.
    *    Daarna de snelle laag: elk 3e frame op 480 px, zodat slepen meteen vloeiend is.
-   * 2. Zodra de carrousel in de buurt komt: de rest van de scherpe frames, eerst grof en dan steeds fijner.
+   * 2. Zodra de carrousel in de buurt komt: scherpe frames op aanvraag rond de stand die je ziet, met een vaste
+   *    geheugenlimiet (48 op gsm, 120 op desktop, plus de rustposities).
    * De breedte (1200 of 720) volgt het startbeeld dat de browser al koos, zodat die beelden uit de cache komen.
    */
   useEffect(() => {
@@ -292,21 +306,100 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     wagens.forEach((_, i) => plan(i, renders.current[i].doel));
     for (const f of [ZIJ, 0, FRAMES - 1]) wagens.forEach((_, i) => plan(i, f));
 
-    // 2. De rest van de scherpe frames, grof naar fijn — meteen na de startframes
-    const rest: [number, number][] = [];
-    for (const stap of [8, 4, 2, 1])
-      for (let f = 0; f < FRAMES; f += stap)
-        wagens.forEach((_, i) => {
+    // 2. Scherpe frames op aanvraag, met een vaste geheugenlimiet.
+    //    Voorheen werden alle 121 scherpe frames van elke wagen geladen en gedecodeerd bijgehouden (± 640 beelden:
+    //    ± 430 MB op gsm, ± 1 GB op desktop). Safari op iPhone sluit en herlaadt een pagina met zoveel geheugen; dat
+    //    gebeurde tijdens het scrollen. Nu: de rustposities (hierboven) blijven altijd, en verder enkel de frames rond
+    //    de stand die je ziet. Wat het verst van de huidige stand ligt, wordt vrijgegeven zodra de limiet bereikt is.
+    //    Tijdens het draaien vult de snelle laag (elk 3e frame) de gaten, zodat de wagen vloeiend blijft draaien.
+    // Ruimte voor de rustposities + één volledige overgang (2 wagens × 61 frames) + wat marge
+    const BUDGET = breedte <= 720 ? 150 : 170;
+    /** Frames voor de volgende overgang: niet opruimen tot de carrousel weer ergens anders in rust staat */
+    let voorkeur = new Set<string>();
+    const alleRenders = renders.current;
+    const beschermd = new Set(gepland);
+    const gevraagd = new Set<string>();
+    const wachtrij: [number, number][] = [];
+    let lopend = 0;
+    let mag = false;
+    const geladen = () => {
+      let tal = 0;
+      renders.current.forEach((r) => r.frames.forEach((b) => b && tal++));
+      return tal;
+    };
+    const ruimOp = () => {
+      let teVeel = geladen() - BUDGET;
+      if (teVeel <= 0) return;
+      const kandidaten: [number, number, number][] = [];
+      renders.current.forEach((r, i) =>
+        r.frames.forEach((b, f) => {
           const k = `${i}|${f}`;
-          if (gepland.has(k)) return;
-          gepland.add(k);
-          rest.push([i, f]);
+          if (b && !beschermd.has(k) && !voorkeur.has(k)) kandidaten.push([Math.abs(f - r.doel), i, f]);
+        }),
+      );
+      kandidaten.sort((a, b) => b[0] - a[0]);
+      for (const [, i, f] of kandidaten) {
+        if (teVeel-- <= 0) break;
+        const b = renders.current[i].frames[f];
+        if (b && "close" in b) b.close();
+        renders.current[i].frames[f] = null;
+        gevraagd.delete(`${i}|${f}`);
+      }
+    };
+    const pomp = () => {
+      while (mag && !gestopt && lopend < 4 && wachtrij.length) {
+        // Laatst aangevraagd eerst: dat is de stand die nu in beeld is
+        const [i, f] = wachtrij.pop()!;
+        if (renders.current[i].frames[f]) continue;
+        lopend++;
+        laad(i, f).finally(() => {
+          lopend--;
+          ruimOp();
+          pomp();
         });
+      }
+    };
+    vraagRef.current = (i, f) => {
+      if (!mag) return;
+      for (const d of [5, -5, 4, -4, 3, -3, 2, -2, 1, -1, 0]) {
+        const g = Math.max(0, Math.min(FRAMES - 1, f + d));
+        const k = `${i}|${g}`;
+        if (gevraagd.has(k) || renders.current[i].frames[g]) continue;
+        gevraagd.add(k);
+        wachtrij.push([i, g]);
+      }
+      // Oude aanvragen die niet meer nodig zijn, niet eindeloos laten aangroeien
+      if (wachtrij.length > 200) wachtrij.splice(0, wachtrij.length - 200).forEach(([a, b]) => gevraagd.delete(`${a}|${b}`));
+      pomp();
+    };
+    // Volgende overgang (dia k → k + 1): de huidige wagen draait van zijaanzicht (060) naar achteraanzicht (120), de
+    // volgende van vooraanzicht (000) naar zijaanzicht (060). Die frames in de volgorde waarin ze nodig zijn.
+    let voorbereid = NaN;
+    voorbereidRef.current = (k) => {
+      if (!mag || k === voorbereid) return;
+      voorbereid = k;
+      const nu = ((k % n) + n) % n;
+      const volgende = (nu + 1) % n;
+      voorkeur = new Set();
+      const rij: [number, number][] = [];
+      for (let t = 1; t <= FRAMES_PER_DIA; t++) {
+        rij.push([nu, Math.min(FRAMES - 1, ZIJ + t)], [volgende, Math.max(0, ZIJ - FRAMES_PER_DIA + t)]);
+      }
+      for (const [i, f] of rij) voorkeur.add(`${i}|${f}`);
+      // Achterstevoren in de wachtrij: pop() neemt dan eerst de frames van het begin van de overgang
+      for (const [i, f] of rij.reverse()) {
+        const key = `${i}|${f}`;
+        if (gevraagd.has(key) || renders.current[i].frames[f]) continue;
+        gevraagd.add(key);
+        wachtrij.push([i, f]);
+      }
+      ruimOp();
+      pomp();
+    };
 
     // Volgorde (de hero bovenaan gaat altijd voor):
     // a. pas wanneer de pagina zelf geladen is: de startframes en rustposities, daarna de snelle laag;
-    // b. de volledige scherpe reeks (± 500 beelden) pas wanneer de carrousel in de buurt komt (een half scherm
-    //    vooraf), zodat wie nooit tot hier scrolt die ook niet binnenhaalt.
+    // b. scherpe frames op aanvraag pas wanneer de carrousel in de buurt komt (een half scherm vooraf).
     const naLaden = new Promise<void>((klaar) => {
       if (document.readyState === "complete") return klaar();
       window.addEventListener("load", () => klaar(), { once: true });
@@ -326,10 +419,24 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     naLaden
       .then(() => werkers(eerst, 4))
       .then(() => werkers(snelleRij, 6, true));
-    Promise.all([naLaden, inDeBuurt]).then(() => werkers(rest, 6));
+    Promise.all([naLaden, inDeBuurt]).then(() => {
+      mag = true;
+      voorbereidRef.current?.(Math.round(pos.current));
+    });
 
     return () => {
       gestopt = true;
+      vraagRef.current = null;
+      voorbereidRef.current = null;
+      // Geheugen meteen vrijgeven (niet wachten op de opruimer van de browser)
+      alleRenders.forEach((r) => {
+        for (const lijst of [r.frames, r.snel])
+          lijst.forEach((b, f) => {
+            if (b && "close" in b) b.close();
+            lijst[f] = null;
+          });
+        r.getekend = "";
+      });
       (waarnemer as IntersectionObserver | null)?.disconnect();
     };
   }, [n, tekenFrame, wagens]);

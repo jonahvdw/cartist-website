@@ -208,6 +208,8 @@ export function ReviewKaart({
  * verslepen (met naloop); na het loslaten loopt hij vanzelf verder. Een klik op "Lees meer" blijft werken, behalve
  * na het slepen. Bij "beperk beweging" loopt hij niet vanzelf, maar slepen kan wel.
  */
+const MAX_IN_BAND = 30;
+
 export function ReviewScroller({
   reviews,
   className,
@@ -227,7 +229,7 @@ export function ReviewScroller({
   const baanRef = useRef<HTMLDivElement>(null);
   const lijstRef = useRef<HTMLUListElement>(null);
   // Snelheid: ±6 s per review, zodat lange en korte lijsten even rustig bewegen
-  const seconden = Math.max(reviews.length * 6, 24);
+  const seconden = Math.max(Math.min(reviews.length, MAX_IN_BAND) * 6, 24);
 
   useEffect(() => {
     if (!sleepbaar) return;
@@ -345,6 +347,9 @@ export function ReviewScroller({
   }, [sleepbaar, seconden]);
 
   if (reviews.length === 0) return null;
+  // Maximaal 30 reviews in de band (de lijst staat er twee keer in voor de lus): met alle 127 was de bewegende strook
+  // ± 60.000 px breed, wat op gsm veel geheugen vroeg. In de grote reviewsectie blijven alle reviews te lezen.
+  const getoond = reviews.slice(0, MAX_IN_BAND);
   const lijst = (kopie: boolean) => (
     <ul
       ref={kopie ? undefined : lijstRef}
@@ -353,7 +358,7 @@ export function ReviewScroller({
       // De kopie is enkel visueel (voor de naadloze lus): niet focusbaar. Bij slepen blijft ze klikbaar ("Lees meer").
       {...(kopie && !sleepbaar ? { inert: true } : {})}
     >
-      {reviews.map((r, i) => (
+      {getoond.map((r, i) => (
         <li key={i} className="review-scroller-item">
           <ReviewKaart review={r} compact={compact} glas={glas} />
         </li>

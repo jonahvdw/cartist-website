@@ -115,7 +115,14 @@ export function AlpinaHero({
     let actief = true;
     let rafTeken = 0;
     let bandBreedte = -1; // hoe ver de titelband kan schuiven (gemeten bij de eerste keer en na elke herschaling)
-    const geladen = new Map<number, HTMLImageElement>();
+    // Gsm (staande reeks): ImageBitmap, zodat het geheugen meteen vrijgegeven kan worden (close) bij het opruimen
+    const geladen = new Map<number, HTMLImageElement | ImageBitmap>();
+    const vergeet = (i: number) => {
+      const b = geladen.get(i);
+      if (b && "close" in b) b.close();
+      geladen.delete(i);
+      klaar.delete(i);
+    };
     /**
      * Voorbereide standen (desktop en liggend): het autobeeld al op schermmaat en met zacht wegvloeiende randen, op een
      * eigen canvas. Eén keer per stand (en per schermmaat) in plaats van bij elk getekend beeld: tijdens het draaien
@@ -156,8 +163,7 @@ export function AlpinaHero({
         reeks = volgende;
         serie++;
         stap = reeks === "small" ? 2 : 1;
-        geladen.clear();
-        klaar.clear();
+        [...geladen.keys()].forEach(vergeet);
         bezig.clear();
         mislukt.clear();
         kamer = null;
@@ -264,9 +270,11 @@ export function AlpinaHero({
       if (img && reeks === "mobiel") {
         // Volledig staand beeld: schermbreed (zo nodig iets breder), de wagen iets onder het midden zodat bovenaan
         // plaats is voor de kaart; boven- en onderrand vloeien over in het donker
-        const sc = Math.max(w / img.naturalWidth, (h * 0.9) / img.naturalHeight);
-        const bw = img.naturalWidth * sc;
-        const bh = img.naturalHeight * sc;
+        const iw = "naturalWidth" in img ? img.naturalWidth : img.width;
+        const ih = "naturalHeight" in img ? img.naturalHeight : img.height;
+        const sc = Math.max(w / iw, (h * 0.9) / ih);
+        const bw = iw * sc;
+        const bh = ih * sc;
         const x = (w - bw) / 2;
         // De wagen (motorkap ± 33 %, wielen ± 66 % van de beeldhoogte) tussen de kaart en de titel zetten;
         // de kaart mag de motorkap een klein beetje overlappen
@@ -337,9 +345,18 @@ export function AlpinaHero({
           /* toch tekenen */
         }
         if (s !== serie) return;
+        let beeld: HTMLImageElement | ImageBitmap = img;
+        if (reeks === "mobiel" && "createImageBitmap" in window) {
+          try {
+            beeld = await createImageBitmap(img);
+          } catch {
+            beeld = img;
+          }
+          if (s !== serie) return;
+        }
         bezig.delete(n);
         if (actief) {
-          geladen.set(n, img);
+          geladen.set(n, beeld);
           if (reeks !== "mobiel" && !bereiden.has(n)) {
             bereiden.add(n);
             bereidVoor(n, img).finally(() => bereiden.delete(n));
@@ -366,14 +383,16 @@ export function AlpinaHero({
       // Vooruit (in de draairichting) ruimer dan achteruit: bij gewoon scrollen staat het volgende beeld al klaar,
       // zodat de wagen niet blijft hangen op een oude hoek tot het juiste beeld binnen is.
       const mobiel = reeks === "mobiel";
-      const vooruit = mobiel ? 16 : reeks === "large" ? 5 : 7;
-      const terug = mobiel ? 16 : 2;
+      // Gsm: kleiner venster dan voorheen (± 24 beelden van 1080 × 1920 in plaats van ± 57): minder dan de helft van
+      // het geheugen, zodat Safari de pagina niet meer afsluit en herlaadt tijdens het scrollen
+      const vooruit = mobiel ? 9 : reeks === "large" ? 5 : 7;
+      const terug = mobiel ? 3 : 2;
       const rij = [doel];
       for (let k = 1; k <= vooruit; k++) {
         rij.push(rond(doel + k * stap * richting));
         if (k <= terug) rij.push(rond(doel - k * stap * richting));
       }
-      if (mobiel) for (let k = 0; k < FRAMES; k += 8) rij.push(k); // grof raster: nooit ver van een geladen beeld
+      if (mobiel) for (let k = 0; k < FRAMES; k += 16) rij.push(k); // grof raster: nooit ver van een geladen beeld
       if (mislukt.has(doel)) rij.push(0);
 
       // Welk beeld tekenen? Het doel zelf als het klaarstaat. Anders het klaarstaande beeld dat het dichtst bij het
@@ -398,10 +417,7 @@ export function AlpinaHero({
       else if (beste === undefined) teken(-1);
       // Geheugen: enkel de wachtrij en het getekende beeld bewaren
       for (const i of geladen.keys())
-        if (i !== beste && i !== getekend && !rij.includes(i)) {
-          geladen.delete(i);
-          klaar.delete(i);
-        }
+        if (i !== beste && i !== getekend && !rij.includes(i)) vergeet(i);
       for (const i of rij) {
         if (bezig.size >= (i === doel ? 6 : mobiel ? 6 : 4)) break;
         if (geladen.has(i) || bezig.has(i) || mislukt.has(i)) continue;
@@ -467,10 +483,7 @@ export function AlpinaHero({
           if (!inBeeld) speelIntro();
           getekend = -1;
           plan();
-        } else {
-          geladen.clear();
-          klaar.clear();
-        }
+        } else [...geladen.keys()].forEach(vergeet);
         inBeeld = actief;
       },
       { rootMargin: "200px" },
@@ -533,7 +546,7 @@ export function AlpinaHero({
       doek.removeEventListener("lostpointercapture", los);
       cancelAnimationFrame(rafTeken);
       cancelAnimationFrame(introRaf);
-      geladen.clear();
+      [...geladen.keys()].forEach(vergeet);
     };
   }, []);
 
