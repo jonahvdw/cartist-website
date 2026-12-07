@@ -29,7 +29,7 @@ export function UspBanner() {
             draggable={false}
             className="usp-banner-logo size-6 select-none sm:size-8"
           />
-          <span className="t-h3 whitespace-nowrap">
+          <span className="usp-banner-woord t-h3 whitespace-nowrap">
             {Array.from(usp).map((teken, t) => (
               <span key={t} className="usp-banner-letter" style={{ "--i": t } as CSSProperties}>
                 {teken}

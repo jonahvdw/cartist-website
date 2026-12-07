@@ -136,7 +136,9 @@ export function AlpinaHero({
 
     const maat = () => {
       const r = doek.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 4096 / r.width, 4096 / r.height);
+      // Max. 2× de schermpunten: een iPhone heeft 3×, maar voor deze foto's is dat verschil niet te zien, terwijl het
+      // tekenvlak dan 2,25× zo groot was (bij elk beeld van de draai hertekend)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, 4096 / r.width, 4096 / r.height);
       const w = Math.max(2, Math.round(r.width * dpr));
       const h = Math.max(2, Math.round(r.height * dpr));
       doek.width = muur.width = w;

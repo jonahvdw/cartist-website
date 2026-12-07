@@ -1,0 +1,13 @@
+# Dependabot (GitHub) controleert maandelijks of er nieuwe versies zijn van de acties in .github/workflows en stelt
+# dan zelf een aanpassing (pull request) voor. Goedkeuren = op GitHub op "Merge" klikken.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acties:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Publicatie"

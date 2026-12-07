@@ -373,7 +373,7 @@ export function Samenvatting({
       <span key={w}>
         <span className="kortom-woord inline-block whitespace-nowrap">
           {Array.from(woord).map((teken, t) => (
-            <span key={t} className="kortom-letter" style={{ "--i": letter++ } as CSSProperties}>
+            <span key={t} className="kortom-letter" data-letter={teken} style={{ "--i": letter++ } as CSSProperties}>
               {teken}
             </span>
           ))}

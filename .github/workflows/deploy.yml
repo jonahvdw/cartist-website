@@ -1,4 +1,5 @@
 # Bouwt de site en zet ze op GitHub Pages bij elke push naar main.
+# Versies van de acties bijgewerkt in december 2026 (Node.js 24). Bijwerken: zie de "Releases" van elke actie op GitHub.
 # Eenmalig instellen op GitHub: Settings → Pages → Source: "GitHub Actions".
 name: Online zetten (GitHub Pages)
 
@@ -6,11 +7,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Elke maandag: houdt de bewaarde (verkleinde) beelden warm (GitHub wist een buffer na 7 dagen zonder gebruik) en
+  # toont meteen als er iets misloopt met de publicatie
+  schedule:
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # nodig voor deploy-pages
 
 concurrency:
   group: pages
@@ -20,26 +26,26 @@ jobs:
   bouwen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - name: Pagina-adres bepalen
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - run: npm ci
       # Verkleinde beelden (WebP/AVIF) van de vorige publicatie terugzetten: enkel nieuwe of gewijzigde foto's
       # moeten dan nog gemaakt worden (zie scripts/beelden-optimaliseren.mjs). Scheelt ± 15-20 minuten.
       - name: Verkleinde beelden van vorige keer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: public/geoptimaliseerd
           key: beelden-${{ hashFiles('public/images/**', 'public/logo/**', 'scripts/beelden-optimaliseren.mjs') }}
           restore-keys: beelden-
       # Bouwcache van Next.js
       - name: Bouwcache van vorige keer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**') }}
@@ -57,9 +63,7 @@ jobs:
           NEXT_PUBLIC_META_PIXEL_ID: ${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
           # Adres van de CMS-Worker (zie cms-worker/README.md); leeg = /beheer/ meldt dat het CMS niet gekoppeld is
           NEXT_PUBLIC_CMS_API: ${{ vars.NEXT_PUBLIC_CMS_API }}
-      - name: Leeg .nojekyll-bestand (anders negeert GitHub de map _next)
-        run: touch out/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: out
 
@@ -71,4 +75,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

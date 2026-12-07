@@ -2384,10 +2384,17 @@ main > .ooh.vlak-donker:first-child {
   pointer-events: none;
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
+/*
+ * De lijst staat er vier keer in (zie AanbodHero): ook op een breed scherm is er zo altijd genoeg band om het hele
+ * scherm te vullen (met twee was één lijst soms smaller dan het scherm en viel er rechts een leeg stuk).
+ * De baan schuift precies één lijst op (25 %), op een eigen laag (transform), dus naadloos en zonder haperen.
+ */
 .aanbod-band-baan {
   display: flex;
   width: max-content;
   animation: aanbod-band 45s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 .aanbod-band-lijst {
   display: flex;
@@ -2396,8 +2403,17 @@ main > .ooh.vlak-donker:first-child {
   padding-right: 1rem;
 }
 @keyframes aanbod-band {
-  from { translate: -50% 0; }
-  to { translate: 0 0; }
+  from { transform: translate3d(-25%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+/* Bewegende glazen kaartjes: geen live vervaging van de foto erachter (moest bij elk beeld opnieuw berekend worden);
+   een iets dekkender glas houdt ze even leesbaar */
+.aanbod-band .review-glas {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.16), transparent 55%),
+    linear-gradient(160deg, rgb(58 88 168 / 0.78), rgb(28 48 112 / 0.7));
 }
 .aanbod-hero.is-finale,
 .aanbod-hero.is-klaar { height: 100svh; }
@@ -2829,4 +2845,79 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .wr-band .review-glas {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* ============================================================
+ * GSM EN TABLET (aanraakschermen): dezelfde site, zonder de effecten die daar het meest kosten.
+ * Gemeten op computers liep alles vlot, maar een gsm heeft een veel zwakkere grafische chip. Deze effecten moesten
+ * daar bij elk beeld van het scrollen of van een animatie opnieuw berekend worden en lieten alles haperen:
+ *  1. live vervaging achter glas (backdrop-filter): vervangen door een iets dekkender glas (bijna zelfde uitzicht);
+ *  2. zachte randen (mask-image) op bewegende banden: weg (de band loopt gewoon tot aan de rand);
+ *  3. kleurgolf per letter in de USP-banner (± 380 animaties): per tekst (de golf duurde toch maar ± 0,1 s).
+ * ============================================================ */
+@media (hover: none), (pointer: coarse) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .review-glas,
+  .aanbod-zoek,
+  .aanbod-keuze,
+  .aanbod-sorteer {
+    background-image:
+      linear-gradient(160deg, rgb(255 255 255 / 0.15), transparent 55%),
+      linear-gradient(160deg, rgb(58 88 168 / 0.8), rgb(28 48 112 / 0.74));
+  }
+  .fhero .hs-chip {
+    background-color: rgb(12 14 20 / 0.5);
+  }
+  .review-scroller,
+  .review-scroller-compact,
+  .wr-band,
+  .aanbod-band,
+  .wagen-usp-band {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .usp-banner-letter {
+    animation: none;
+  }
+  .usp-banner-woord {
+    animation: usp-banner-kleur var(--usp-draai) linear infinite;
+  }
+}
+@media (hover: none) and (prefers-reduced-motion: reduce), (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  .usp-banner-woord { animation: none; }
+}
+/*
+ * "Kortom" op gsm: zelfde overgang van zwart naar de kleuren, maar zonder filter over de hele (groeiende) tekst.
+ * Elke letter krijgt een zwarte kopie erboven die wegvloeit (opacity 1 → 0 in 1,2 s): zwart over de kleur met
+ * dekking a geeft (1 − a) × kleur, precies wat brightness(1 − a) deed. Opacity kost de grafische chip vrijwel niets.
+ */
+@media (hover: none), (pointer: coarse) {
+  .samenvatting-kortom,
+  .samenvatting-kortom.kleur {
+    filter: none;
+  }
+  .samenvatting-kortom .kortom-letter {
+    position: relative;
+  }
+  .samenvatting-kortom .kortom-letter::after {
+    content: attr(data-letter);
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: #000;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
+  .samenvatting-kortom.kleur .kortom-letter::after {
+    opacity: 0;
+  }
+}
+@media (hover: none) and (prefers-reduced-motion: reduce), (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  .samenvatting-kortom .kortom-letter::after { display: none; }
 }

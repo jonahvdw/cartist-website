@@ -111,6 +111,7 @@ export function AanbodHero({
 
     /* ——— Beelden: poster meteen, daarna de scherpe foto (klein of groot volgens schermgrootte) ——— */
     const zuinig = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
     const laadBeeld = (naam: string) => {
       const img = new Image();
       img.decoding = "async";
@@ -140,7 +141,8 @@ export function AanbodHero({
       const r = plakEl.getBoundingClientRect();
       const w = Math.max(1, r.width);
       const h = Math.max(1, r.height);
-      const ratio = Math.min(window.devicePixelRatio || 1, 4096 / w, 4096 / h, Math.sqrt(8_400_000 / (w * h)));
+      // Max. 2× de schermpunten (zie AlpinaHero): bij elk beeld van de zoom wordt het hele vlak hertekend
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, 4096 / w, 4096 / h, Math.sqrt(8_400_000 / (w * h)));
       cw = Math.round(w * ratio);
       ch = Math.round(h * ratio);
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -229,7 +231,7 @@ export function AanbodHero({
 
       const t = fase(z, 0, 0.18); // titel en zinnetje verdwijnen in het begin van de zoom
       kop.style.opacity = String(1 - t);
-      kop.style.filter = t > 0 ? `blur(${(t * 16).toFixed(2)}px)` : "";
+      kop.style.filter = t > 0 && !aanraak ? `blur(${(t * 16).toFixed(2)}px)` : "";
       kop.style.transform = `translate3d(0, ${(-t * 5).toFixed(2)}svh, 0) scale(${(1 + t * 0.1).toFixed(4)})`;
       onder.style.opacity = String(1 - fase(z, 0, 0.1));
       onder.style.transform = `translate3d(0, ${(fase(z, 0, 0.1) * 2).toFixed(2)}rem, 0)`;
@@ -237,7 +239,7 @@ export function AanbodHero({
       /* — 2. Statement met een zachte blauwe gloed erachter — */
       const st = zacht(fase(p, ZOOM_EINDE - 0.02, ZOOM_EINDE + 0.06));
       stmt.style.opacity = String(st);
-      stmt.style.filter = st < 1 ? `blur(${((1 - st) * 12).toFixed(2)}px)` : "";
+      stmt.style.filter = st < 1 && !aanraak ? `blur(${((1 - st) * 12).toFixed(2)}px)` : "";
       gloed.style.opacity = String(zacht(fase(p, ZOOM_EINDE - 0.04, ZOOM_EINDE + 0.08)));
 
       /* — 3. USP-kaarten — */
@@ -273,6 +275,13 @@ export function AanbodHero({
     };
     function zetVast() {
       vastY = window.scrollY;
+      // Aanraakscherm: het scrollen rechtstreeks uitzetten. Enkel terugzetten bij elke verschuiving (zoals op
+      // computers) botst op een iPhone met het natrillen na een veeg: de pagina trok dan heen en weer en de vallende
+      // kaarten schokten mee.
+      if (aanraak) {
+        document.documentElement.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
+      }
       window.addEventListener("wheel", blokkeer, { passive: false });
       window.addEventListener("touchmove", blokkeer, { passive: false });
       window.addEventListener("keydown", blokkeerToets);
@@ -280,6 +289,10 @@ export function AanbodHero({
     }
     function laatLos() {
       vastY = null;
+      if (aanraak) {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+      }
       window.removeEventListener("wheel", blokkeer);
       window.removeEventListener("touchmove", blokkeer);
       window.removeEventListener("keydown", blokkeerToets);
@@ -450,7 +463,8 @@ export function AanbodHero({
         }
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.86 + k * 0.14).toFixed(4)})`;
         el.style.opacity = String(k);
-        el.style.filter = k < 1 ? `blur(${((1 - k) * 10).toFixed(2)}px)` : "";
+        // Vervagen tijdens het verschijnen enkel op computers (op gsm te zwaar: vijf kaarten bij elk scrollbeeld)
+        el.style.filter = k < 1 && !aanraak ? `blur(${((1 - k) * 10).toFixed(2)}px)` : "";
         el.style.visibility = k <= 0 ? "hidden" : "visible";
       }
 
@@ -565,10 +579,10 @@ export function AanbodHero({
           })}
         </ul>
 
-        {/* ——— Finale: de USP's als band onderaan, vanzelf van links naar rechts ——— */}
+        {/* ——— Finale: de USP's als band onderaan, vanzelf van links naar rechts (lijst 4×: vult ook brede schermen) ——— */}
         <div className="aanbod-band" aria-hidden="true">
           <div className="aanbod-band-baan">
-            {[0, 1].map((reeks) => (
+            {[0, 1, 2, 3].map((reeks) => (
               <ul key={reeks} className="aanbod-band-lijst">
                 {usps.map((usp, i) => {
                   const Icoon = ICONEN[i % ICONEN.length];
