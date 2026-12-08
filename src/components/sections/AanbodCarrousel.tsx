@@ -32,8 +32,6 @@ const FRAMES = 121;
 const ZIJ = 60; // zijaanzicht
 const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rechts recht van voren, links recht van achteren
 /** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
-/** Aanraakscherm (gsm/tablet): lichtere weergave van de draai */
-const aanraakScherm = () => typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches;
 const OVERGANG_MS = 950; // ms per dia (vlot, maar de draai blijft zichtbaar)
 const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -42,7 +40,7 @@ const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2,
  * draai van een wagen): anders toont een browser (of de service worker) die de oude al bewaard had, een mengeling van
  * oude en nieuwe standen.
  */
-const DRAAI_VERSIE = 5;
+const DRAAI_VERSIE = 6;
 const frameUrl = (slug: string, breedte: number, f: number) =>
   asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp?v=${DRAAI_VERSIE}`);
 
@@ -163,9 +161,14 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     }
     if (!beeld || sleutel === r.getekend) return;
     const { width: w, height: h } = r.canvas;
-    ctx.imageSmoothingQuality = aanraakScherm() ? "low" : "high";
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(beeld, 0, 0, w, h);
+    // Scherpe frames zijn al op de maat van het tekenvlak uitgepakt: één kopie zonder schalen. Enkel de snelle laag
+    // (480 px) wordt nog geschaald, met een zachte filter.
+    if (beeld.width === w && beeld.height === h) ctx.drawImage(beeld, 0, 0);
+    else {
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(beeld, 0, 0, w, h);
+    }
     r.getekend = sleutel;
     r.canvas.dataset.klaar = "";
   }, []);
@@ -267,26 +270,25 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     const sectie = sectieRef.current;
     if (!sectie || n === 0) return;
     let gestopt = false;
-    const gekozen = terugvallen.current.find(Boolean)?.currentSrc ?? "";
     const canvas0 = renders.current[0].canvas;
-    // Gsm/tablet: altijd de lichtere 720-reeks (kleiner tekenvlak, sneller uitpakken: de draai haalde op gsm maar
-    // ± 30 beelden/s)
-    const breedte = aanraakScherm() || gekozen.includes("/720/")
-      ? 720
-      : gekozen.includes("/1200/")
-        ? 1200
-        : (canvas0?.clientWidth || sectie.clientWidth) * Math.min(2, window.devicePixelRatio || 1) > 900
-          ? 1200
-          : 720;
+    /*
+     * Tekenvlak op precies de maat waarop de wagen getoond wordt (max. 2× de schermpunten, max. 1200 px), en de
+     * kleinste beeldreeks die minstens zo breed is (720, 960 of 1200). De beelden worden op die maat uitgepakt
+     * (buiten de hoofdtaak), zodat tekenen per stand één kopie is zonder schalen. Voorheen kreeg een gsm de 720-reeks
+     * op een tekenvlak van 720 px terwijl de wagen ± 780–1170 schermpixels breed staat: zacht uitgerekt.
+     */
+    const getoond = canvas0?.clientWidth || sectie.clientWidth;
+    const vlak = Math.round(Math.max(480, Math.min(1200, getoond * Math.min(2, window.devicePixelRatio || 1))));
+    const breedte = [720, 960, 1200].find((b) => b >= vlak) ?? 1200;
+    const vlakHoog = Math.round((vlak * 600) / 1600);
     // Canvasformaat instellen. Let op: een canvas van formaat veranderen maakt het leeg; daarom meteen opnieuw tekenen
     // met wat al geladen is (anders bleef de wagen onzichtbaar tot je de carrousel aanraakte, bv. wanneer deze code
     // een tweede keer draait).
     renders.current.forEach((r, i) => {
       if (!r.canvas) return;
-      const hoogte = Math.round((breedte * 600) / 1600);
-      if (r.canvas.width !== breedte || r.canvas.height !== hoogte) {
-        r.canvas.width = breedte;
-        r.canvas.height = hoogte;
+      if (r.canvas.width !== vlak || r.canvas.height !== vlakHoog) {
+        r.canvas.width = vlak;
+        r.canvas.height = vlakHoog;
         r.getekend = "";
         delete r.canvas.dataset.klaar;
       }
@@ -301,13 +303,36 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
           tekenFrame(i);
           return klaar();
         }
-        const img = new Image();
-        img.decoding = "async";
-        img.src = frameUrl(wagens[i].slug, snel ? 480 : breedte, f);
-        img
-          .decode()
-          // ImageBitmap: blijft gedecodeerd klaarstaan, zodat tekenen tijdens het slepen nooit wacht
-          .then(() => ("createImageBitmap" in window ? createImageBitmap(img).catch(() => img) : img))
+        const url = frameUrl(wagens[i].slug, snel ? 480 : breedte, f);
+        // Uitpakken buiten de hoofdtaak (zoals de onderhoud-hero): het bestand ophalen en als ImageBitmap uitpakken,
+        // scherpe frames meteen op de maat van het tekenvlak. Zonder ondersteuning: de oude weg via een <img>.
+        const viaImg = () =>
+          new Promise<Beeld>((ok, mis) => {
+            const img = new Image();
+            img.decoding = "async";
+            img.src = url;
+            img
+              .decode()
+              .then(() => ("createImageBitmap" in window ? createImageBitmap(img).catch(() => img) : img))
+              .then(ok, mis);
+          });
+        const uitpakken = (): Promise<Beeld> =>
+          "createImageBitmap" in window
+            ? fetch(url)
+                .then((res) => {
+                  if (!res.ok) throw new Error(String(res.status));
+                  return res.blob();
+                })
+                .then((blob) =>
+                  snel
+                    ? createImageBitmap(blob)
+                    : createImageBitmap(blob, { resizeWidth: vlak, resizeHeight: vlakHoog, resizeQuality: "high" }).catch(() =>
+                        createImageBitmap(blob),
+                      ),
+                )
+                .catch(viaImg)
+            : viaImg();
+        uitpakken()
           .then((beeld) => {
             if (gestopt) return;
             lijst[f] = beeld;
@@ -629,7 +654,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
                       terugvallen.current[i] = el;
                     }}
                     src={frameUrl(w.slug, 1200, frameVoor(o0, w.slug))}
-                    srcSet={`${frameUrl(w.slug, 720, frameVoor(o0, w.slug))} 720w, ${frameUrl(w.slug, 1200, frameVoor(o0, w.slug))} 1200w`}
+                    srcSet={`${frameUrl(w.slug, 720, frameVoor(o0, w.slug))} 720w, ${frameUrl(w.slug, 960, frameVoor(o0, w.slug))} 960w, ${frameUrl(w.slug, 1200, frameVoor(o0, w.slug))} 1200w`}
                     sizes="(min-width: 1024px) min(54vw, 58rem), 100vw"
                     alt=""
                     width={1200}

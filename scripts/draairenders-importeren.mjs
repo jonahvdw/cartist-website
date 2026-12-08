@@ -5,7 +5,7 @@
  * 120 = achteraanzicht), 1600 × 600 of 1920 × 720 px (8:3), transparante achtergrond.
  *
  * Uitvoer: public/images/wagens/<slug>/draai/<breedte>/000.webp … 120.webp
- * - 1200 (desktop) en 720 (gsm): alle frames, stappen van 1,5°.
+ * - 1200 (computer), 960 (gsm) en 720 (kleine schermen): alle frames, stappen van 1,5°.
  * - 480 ("snelle laag"): elk 2e frame (000, 002, … 120), licht gecomprimeerd. Laadt meteen bij het openen van de site,
  *   zodat slepen vanaf het begin vloeiend is; de scherpe frames nemen het over zodra ze binnen zijn.
  *
@@ -46,7 +46,7 @@ const kwaliteit = (bestand, snel = false) =>
       : { quality: 72, alphaQuality: 85, effort: 5 };
 
 const STAP = 1; // alle 121 frames: een vloeiende draai zonder tussenbeelden te mengen
-const BREEDTES = [1200, 720];
+const BREEDTES = [1200, 960, 720]; // 1200 computer, 960 gsm (scherp op 2× schermen), 720 kleine schermen
 
 for (const [slug, map] of Object.entries(bronnen)) {
   if (enkel.length > 0 && !enkel.includes(slug)) continue;
