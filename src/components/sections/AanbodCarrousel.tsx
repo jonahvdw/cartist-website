@@ -33,7 +33,13 @@ const ZIJ = 60; // zijaanzicht
 const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rechts recht van voren, links recht van achteren
 /** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
 const OVERGANG_MS = 950; // ms per dia (vlot, maar de draai blijft zichtbaar)
-const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/**
+ * Overgang: zacht in en uit volgens een sinus. Piek in het midden ± 1,6× de gemiddelde snelheid (bij de vroegere
+ * kubische curve 3×: daar sloeg de draai per schermbeeld meerdere standen over en oogde ze minder vloeiend).
+ */
+const zacht = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+/** Na het loslaten (al in beweging): meteen vertrekken en zacht uitlopen */
+const uitlopen = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /**
  * Versie van de draaibeelden. Verhogen telkens beelden vervangen worden met dezelfde bestandsnamen (bv. een nieuwe
@@ -110,7 +116,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
   const sleepDoel = useRef(0);
   const zojuistGesleept = useRef(false);
   /** Lopende overgang (niet bij slepen): van → naar over duur ms */
-  const overgang = useRef<{ van: number; naar: number; start: number; duur: number } | null>(null);
+  const overgang = useRef<{ van: number; naar: number; start: number; duur: number; uit?: boolean } | null>(null);
   const rustig = useRef(false);
   const pauze = useRef({ hover: false, focus: false, zichtbaar: false });
   /** Tijdstip van de laatste wissel (automatisch of handmatig): het doordraaien telt vanaf daar */
@@ -209,7 +215,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
         pos.current = Math.abs(verschil) < 0.0005 ? sleepDoel.current : pos.current + verschil * (1 - Math.exp(-dt / 40));
       } else if (og && !rustig.current) {
         const k = Math.min(1, (t - og.start) / og.duur);
-        pos.current = k >= 1 ? og.naar : og.van + (og.naar - og.van) * zacht(k);
+        pos.current = k >= 1 ? og.naar : og.van + (og.naar - og.van) * (og.uit ? uitlopen(k) : zacht(k));
         if (k >= 1) overgang.current = null;
       } else {
         // Na het loslaten: uitbollen naar de dichtste dia
@@ -228,13 +234,18 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
   /** Naar dia `nieuw`. Standaard met een vaste, zachte overgang; na slepen (`uitbollen`) volgt hij de vinger verder. */
   const gaNaar = useCallback(
     (nieuw: number, uitbollen = false) => {
-      doel.current = lus ? nieuw : Math.max(0, Math.min(n - 1, nieuw));
+      // Altijd op een hele dia eindigen: de wagen staat na elke overgang of veeg precies in het midden
+      const geheel = Math.round(nieuw);
+      doel.current = lus ? geheel : Math.max(0, Math.min(n - 1, geheel));
       laatsteWissel.current = performance.now();
       const afstandDias = Math.abs(doel.current - pos.current);
       overgang.current =
-        uitbollen || afstandDias < 0.001
+        afstandDias < 0.001
           ? null
-          : { van: pos.current, naar: doel.current, start: performance.now(), duur: Math.min(2200, OVERGANG_MS * Math.max(0.5, afstandDias)) };
+          : uitbollen
+            ? // Na een veeg: vlot en beslist naar het midden (vroeger een trage naloop die soms leek te blokkeren)
+              { van: pos.current, naar: doel.current, start: performance.now(), duur: Math.max(280, Math.min(750, 750 * afstandDias)), uit: true }
+            : { van: pos.current, naar: doel.current, start: performance.now(), duur: Math.min(2200, OVERGANG_MS * Math.max(0.5, afstandDias)) };
       lopen();
     },
     [lopen, lus, n],
@@ -578,7 +589,10 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     zojuistGesleept.current = s.bewogen;
     // Een vlugge veeg gaat één dia verder, ook als je niet over de helft sleepte
     const geworpen = sleepDoel.current + Math.max(-0.6, Math.min(0.6, s.v * 220));
-    gaNaar(Math.max(s.start - 1, Math.min(s.start + 1, Math.round(geworpen))), true);
+    // Hoogstens één dia verder dan waar je begon (vanaf de dichtste hele dia: begon je te vegen tijdens een overgang,
+    // dan bleef de wagen vroeger soms tussen twee plaatsen hangen)
+    const vanaf = Math.round(s.start);
+    gaNaar(Math.max(vanaf - 1, Math.min(vanaf + 1, Math.round(geworpen))), true);
   };
 
   if (n === 0) return null;
@@ -606,6 +620,8 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
         onPointerMove={beweeg}
         onPointerUp={los}
         onPointerCancel={los}
+        // Vangt de browser de aanraking over (bv. om verticaal te scrollen): toch netjes naar het midden
+        onLostPointerCapture={los}
         onPointerEnter={() => (pauze.current.hover = true)}
         onPointerLeave={() => {
           pauze.current.hover = false;
