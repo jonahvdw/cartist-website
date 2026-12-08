@@ -482,7 +482,7 @@ export function ReviewSpotlight({
               &ldquo;
             </span>
             <div ref={inhoudRef} className="h-full">
-              <ReviewInhoud review={uitgelicht} open={open} onOpen={() => setOpen((o) => !o)} />
+              <ReviewInhoud review={uitgelicht} volgorde={volgorde[0]} open={open} onOpen={() => setOpen((o) => !o)} />
             </div>
           </figure>
         )}
@@ -511,7 +511,7 @@ export function ReviewSpotlight({
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <Initialen naam={r.naam} className="size-6 text-[0.625rem]" />
+                    <Initialen naam={r.naam} volgorde={i} className="size-6 text-[0.625rem]" />
                     <Sterren aantal={r.sterren} className="[&_svg]:size-3" />
                   </span>
                   <span className="inline-flex size-6 items-center justify-center rounded-full bg-white">
@@ -550,7 +550,18 @@ export function ReviewSpotlight({
 }
 
 /** Inhoud van het uitgelichte vak (één review); open/onOpen enkel voor de huidige review */
-function ReviewInhoud({ review, open = false, onOpen }: { review: Review; open?: boolean; onOpen?: () => void }) {
+function ReviewInhoud({
+  review,
+  volgorde,
+  open = false,
+  onOpen,
+}: {
+  review: Review;
+  /** Plaats van de review in de lijst (kleur van de initialen, zie Initialen) */
+  volgorde?: number;
+  open?: boolean;
+  onOpen?: () => void;
+}) {
   const tekstRef = useRef<HTMLParagraphElement>(null);
   const [lang, setLang] = useState(false);
   // Meten vóór het tekenen, zodat "Lees meer" niet een beeld later verschijnt (geen flikkering tijdens het schuiven)
@@ -563,7 +574,7 @@ function ReviewInhoud({ review, open = false, onOpen }: { review: Review; open?:
     <div className="flex h-full min-w-0 flex-1 basis-0 flex-col p-7 sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Initialen naam={review.naam} className="size-11 text-sm" />
+          <Initialen naam={review.naam} volgorde={volgorde} className="size-11 text-sm" />
           <div>
             <figcaption className="font-[650]">{review.naam}</figcaption>
             <Sterren aantal={review.sterren} className="mt-1" />

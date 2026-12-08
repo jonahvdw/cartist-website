@@ -85,7 +85,7 @@ export function WagenReviews({
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {getoond.map((r, i) => (
             <li key={`${r.naam}-${i}`} className={!uitgebreid && i >= 3 ? "max-sm:hidden" : undefined}>
-              <ReviewKaart review={r} glas />
+              <ReviewKaart review={r} volgorde={i} glas />
             </li>
           ))}
         </ul>

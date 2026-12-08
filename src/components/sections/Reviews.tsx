@@ -32,7 +32,7 @@ export function ReviewSlider({ donker = false, filter }: { donker?: boolean; fil
   return (
     <Slider label="Reviews" donker={donker}>
       {lijst.map((r, i) => (
-        <ReviewKaart key={i} review={r} donker={donker} />
+        <ReviewKaart key={i} review={r} volgorde={i} donker={donker} />
       ))}
     </Slider>
   );

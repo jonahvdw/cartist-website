@@ -140,7 +140,7 @@ export default function OverOnsPagina() {
                   className="glas-blauw rounded-2xl p-5 sm:p-6"
                 >
                   <div className="flex items-center gap-3">
-                    <Initialen naam={p.naam} className="size-10 text-sm ring-2 ring-white/50" />
+                    <Initialen naam={p.naam} volgorde={i} className="size-10 text-sm ring-2 ring-white/50" />
                     <h3 className="t-h3">{p.naam}</h3>
                   </div>
                   <p className="t-body mt-4 text-white/80">{p.tekst}</p>

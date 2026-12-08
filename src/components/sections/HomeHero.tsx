@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { homeHero, homeHeroFoto } from "@/content/home";
 import { reviews } from "@/data/reviews";
 import { asset } from "@/lib/utils";
-import { Container, Knop } from "@/components/ui/basis";
+import { Container, Knop, Strepen } from "@/components/ui/basis";
 import { IconKlok, IconSter, IconWeg } from "@/components/ui/Icons";
 import { ReviewScroller } from "./ReviewKaart";
 import { HeroAfspeler } from "./HeroAfspeler";
@@ -54,7 +54,8 @@ export function HomeHero() {
       {/* ——— Tekst links ——— */}
       <Container className="fhero-schaduw flex flex-1 flex-col justify-center pt-24 pb-12 lg:pt-28 lg:pb-14">
         <div className="max-w-xl">
-          <p className="hs hs-tekst t-bovenlabel mb-4 text-link-donker" style={vertraging(0)}>
+          <p className="hs hs-tekst t-bovenlabel mb-4 flex items-center gap-3 text-link-donker" style={vertraging(0)}>
+            <Strepen className="h-3.5 w-[17px] shrink-0" />
             {homeHero.label}
           </p>
 
@@ -117,7 +118,7 @@ export function HomeHero() {
       {/* ——— Reviews: over de volle breedte onderaan ——— */}
       {metReviews ? (
         <div className="hs hs-chip fhero-reviews relative pb-6" style={vertraging(600)} data-hero-laatste="">
-          <ReviewScroller reviews={reviews} compact />
+          <ReviewScroller reviews={reviews} compact glas sleepbaar />
         </div>
       ) : (
         <div className="pb-8" data-hero-laatste="" />

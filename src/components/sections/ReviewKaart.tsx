@@ -28,8 +28,8 @@ export function Sterren({ aantal = 5, className }: { aantal?: number; className?
   );
 }
 
-/** De vier kleuren van het Cartist-logo */
-const LOGOKLEUREN = ["bg-kobalt", "bg-cyaan", "bg-vermiljoen", "bg-grafiet"] as const;
+/** De vier kleuren van het Cartist-logo, in de volgorde waarin ze afwisselen: lichtblauw, rood, zwart, donkerblauw */
+const LOGOKLEUREN = ["bg-cyaan", "bg-vermiljoen", "bg-grafiet", "bg-kobalt"] as const;
 
 /** "Diler A." → "DA", "Peter" → "P", "J. D." → "JD" */
 function initialen(naam: string) {
@@ -41,12 +41,12 @@ function initialen(naam: string) {
 }
 
 /**
- * Bolletje met de initialen, in één van de vier logokleuren. De kleur is "willekeurig" maar vast per naam
- * (afgeleid van de naam), zodat ze niet verspringt bij herladen.
+ * Bolletje met de initialen, in één van de vier logokleuren. In een rij (`volgorde` = plaats in de rij) wisselen ze
+ * af: lichtblauw, rood, zwart, donkerblauw, lichtblauw, … Los (zonder volgorde): vast per naam.
  */
-export function Initialen({ naam, className }: { naam: string; className?: string }) {
-  let h = 0;
-  for (const teken of naam) h = (h * 31 + teken.charCodeAt(0)) >>> 0;
+export function Initialen({ naam, className, volgorde }: { naam: string; className?: string; volgorde?: number }) {
+  let h = volgorde ?? 0;
+  if (volgorde === undefined) for (const teken of naam) h = (h * 31 + teken.charCodeAt(0)) >>> 0;
   return (
     <span
       aria-hidden="true"
@@ -88,9 +88,12 @@ export function ReviewKaart({
   donker = false,
   glas = false,
   compact = false,
+  volgorde,
   className,
 }: {
   review: Review;
+  /** Plaats in de rij: de kleur van de initialen wisselt af in de logokleuren */
+  volgorde?: number;
   donker?: boolean;
   /** Blauw glas (op een donkerblauwe achtergrond) */
   glas?: boolean;
@@ -138,7 +141,7 @@ export function ReviewKaart({
     >
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2.5">
-          <Initialen naam={review.naam} className={compact ? "size-6 text-[0.625rem]" : undefined} />
+          <Initialen naam={review.naam} volgorde={volgorde} className={compact ? "size-6 text-[0.625rem]" : undefined} />
           <Sterren aantal={review.sterren} className={compact ? "[&_svg]:size-3.5" : undefined} />
         </span>
         <BronLogo bron={review.bron} className={compact ? "size-4" : undefined} />
@@ -174,7 +177,7 @@ export function ReviewKaart({
             <IconKruis className="size-5" />
           </button>
           <div className="flex items-center gap-3 pr-12">
-            <Initialen naam={review.naam} className="size-9 text-xs" />
+            <Initialen naam={review.naam} volgorde={volgorde} className="size-9 text-xs" />
             <Sterren aantal={review.sterren} />
             <BronLogo bron={review.bron} />
           </div>
@@ -287,7 +290,11 @@ export function ReviewScroller({
       const dx = e.clientX - sleep.startX;
       if (!sleep.bewogen && Math.abs(dx) > 6) {
         sleep.bewogen = true;
-        kader.setPointerCapture(e.pointerId);
+        try {
+          kader.setPointerCapture(e.pointerId);
+        } catch {
+          /* de aanraking is al voorbij (bv. geannuleerd): gewoon verder slepen zonder vangen */
+        }
         kader.classList.add("sleept");
       }
       if (!sleep.bewogen) return;
@@ -307,9 +314,17 @@ export function ReviewScroller({
         if (performance.now() - sleep.laatsteT > 80) snelheid = 0;
         snelheid = Math.max(-3, Math.min(3, snelheid));
       }
+      const wasSlepen = sleep.bewogen;
       sleep = null;
       kader.classList.remove("sleept");
       vorige = performance.now();
+      // Na het slepen draait de band vanzelf verder zoals ervoor: niet blijven pauzeren omdat de muis er nog boven
+      // hangt of omdat een kaartje de focus kreeg (pas bij een volgende keer erover bewegen pauzeert hij weer)
+      if (wasSlepen) {
+        hover = false;
+        const actief = document.activeElement;
+        if (actief instanceof HTMLElement && kader.contains(actief)) actief.blur();
+      }
     };
     // Na het slepen geen klik op een kaart ("Lees meer")
     const klik = (e: MouseEvent) => {
@@ -322,7 +337,10 @@ export function ReviewScroller({
     const pijlNeer = (e: PointerEvent) => {
       if (e.pointerType === "mouse") klikBlokkeren = false;
     };
-    const binnen = () => (hover = true);
+    // Pauzeren met de muis erboven (om te lezen); een aanraking telt niet als "erboven"
+    const binnen = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && !sleep) hover = true;
+    };
     const buiten = () => (hover = false);
 
     kader.addEventListener("pointerdown", pijlNeer, true);
@@ -360,7 +378,7 @@ export function ReviewScroller({
     >
       {getoond.map((r, i) => (
         <li key={i} className="review-scroller-item">
-          <ReviewKaart review={r} compact={compact} glas={glas} />
+          <ReviewKaart review={r} volgorde={i} compact={compact} glas={glas} />
         </li>
       ))}
     </ul>
