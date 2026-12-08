@@ -2,7 +2,7 @@
  * DRAAIRENDERS IMPORTEREN — zet de 3D-renders uit "../Auto's" om naar lichte frames voor de aanbodcarrousel.
  *
  * Bron per wagen: een map met 121 WebP- of SVG-frames (000 = vooraanzicht, 060 = zijaanzicht met de neus naar links,
- * 120 = achteraanzicht), 1600 × 600 px, transparante achtergrond.
+ * 120 = achteraanzicht), 1600 × 600 of 1920 × 720 px (8:3), transparante achtergrond.
  *
  * Uitvoer: public/images/wagens/<slug>/draai/<breedte>/000.webp … 120.webp
  * - 1200 (desktop) en 720 (gsm): alle frames, stappen van 1,5°.
@@ -24,9 +24,9 @@ const autos = path.resolve(project, "../Auto's");
 
 /** slug → map met de WebP-frames (relatief aan ../Auto's) */
 const bronnen = {
-  "bmw-118i-cabrio": "BMW 118i CABRIO for sale /Animatie aanbod homepagina/BMW-Cabrio-Gecorrigeerd-WebP/Draai",
+  "bmw-118i-cabrio": "BMW 118i CABRIO for sale /Animatie aanbod homepagina/Cartist-Cabrio-WebP/Draai",
   "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw/WebP",
-  "bmw-i3": "BMW i3 For Sale/Aanbod homepagina animatie/BMW-i3-SVG/Draai",
+  "bmw-i3": "BMW i3 For Sale/Aanbod homepagina animatie/Cartist-i3-WebP/Draai",
   "citroen-c1": "Citroën C1/Citroen-C1-Wit (1)/WebP",
 };
 const enkel = process.argv.slice(2);
