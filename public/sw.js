@@ -13,7 +13,7 @@
  * Noodstop: vervang dit bestand door een versie die enkel `self.registration.unregister()` doet.
  * Logica gewijzigd? Verhoog VERSIE: oude caches worden dan opgeruimd.
  */
-const VERSIE = "v1";
+const VERSIE = "v2"; // v2: nieuwe draaibeelden van de BMW 118i Cabrio (zelfde bestandsnamen)
 const STATISCH = `cartist-statisch-${VERSIE}`;
 const BEELDEN = `cartist-beelden-${VERSIE}`;
 const PAGINAS = `cartist-paginas-${VERSIE}`;

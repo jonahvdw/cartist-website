@@ -73,13 +73,13 @@ export function HomeHero() {
           </p>
 
           {/* Cijfers uit de copy: drie even grote kaarten die optellen */}
-          <ul className="fhero-cijfers mt-8 grid max-w-lg grid-cols-3 gap-2 sm:gap-3">
+          <ul className="fhero-cijfers mt-8 grid max-w-lg grid-cols-3 gap-2 sm:max-w-[30rem] sm:gap-3">
             {homeHeroFoto.cijfers.map((c, i) => {
               const Icoon = iconen[c.icoon];
               return (
                 <li
                   key={c.label}
-                  className="hs hs-chip flex flex-col items-start rounded-2xl border border-white/20 bg-white/10 p-3 backdrop-blur-md sm:p-4"
+                  className="hs hs-chip flex flex-col items-start rounded-2xl border border-white/20 bg-white/10 p-3 backdrop-blur-md sm:px-3.5 sm:py-3"
                   style={vertraging(260 + i * 120)}
                 >
                   {/* Alle iconen in het rood van de sterren bij de reviews */}
@@ -91,8 +91,8 @@ export function HomeHero() {
                     vertraging={TELLER_START + i * 120}
                     className="mt-2.5 block font-display text-xl leading-6 font-[650] tabular-nums sm:text-2xl sm:leading-7"
                   />
-                  {/* Altijd twee regels hoog, zodat alle kaarten identiek uitgelijnd zijn */}
-                  <span className="mt-1 block min-h-[1.75rem] text-[0.6875rem] leading-[0.875rem] text-white/80 sm:min-h-8 sm:text-xs sm:leading-4">
+                  {/* Gsm: altijd twee regels hoog (alle kaarten identiek uitgelijnd); breder: op één regel */}
+                  <span className="mt-1 block min-h-[1.75rem] text-[0.6875rem] leading-[0.875rem] text-white/80 sm:min-h-0 sm:text-xs sm:leading-4 sm:whitespace-nowrap">
                     {c.labelGetal !== undefined && (
                       <>
                         <Teller tot={c.labelGetal} vertraging={TELLER_START + i * 120} className="tabular-nums" />{" "}

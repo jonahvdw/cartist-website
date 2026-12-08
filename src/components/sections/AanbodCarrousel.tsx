@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { garantieVan, modelTeken, type Wagen } from "@/data/wagens";
+import draaiTempo from "@/data/draai-tempo.json";
 import { asset, cn, formatKm, formatPrijs } from "@/lib/utils";
 import { Container, Knop } from "@/components/ui/basis";
 
@@ -18,7 +19,7 @@ import { Container, Knop } from "@/components/ui/basis";
  * - Oneindige lus vanaf 3 wagens.
  *
  * Frames: 121 per wagen, stappen van 1,5° (000 = vooraanzicht, 060 = zijaanzicht, 120 = achteraanzicht). Meteen laden:
- * het startbeeld en de rustposities (scherp) én een snelle laag (elk 3e frame, 480 px), zodat slepen vanaf het begin
+ * het startbeeld en de rustposities (scherp) én een snelle laag (elk 2e frame, 480 px), zodat slepen vanaf het begin
  * vloeiend is; de overige scherpe frames volgen meteen daarna (zie "Frames laden").
  * Ontbreekt een frame nog, dan tekent de carrousel het dichtstbijzijnde frame dat al binnen is.
  *
@@ -33,31 +34,56 @@ const FRAMES_PER_DIA = 60; // één dia = 60 frames = een kwartdraai (90°): rec
 /** Duur van één dia verder (automatisch, pijltjes, streepjes): traag genoeg om de draai echt te zien */
 /** Aanraakscherm (gsm/tablet): lichtere weergave van de draai */
 const aanraakScherm = () => typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches;
-const OVERGANG_MS = 1100; // ms per dia (was 1400: iets vlotter)
+const OVERGANG_MS = 950; // ms per dia (vlot, maar de draai blijft zichtbaar)
 const zacht = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/**
+ * Versie van de draaibeelden. Verhogen telkens beelden vervangen worden met dezelfde bestandsnamen (bv. een nieuwe
+ * draai van een wagen): anders toont een browser (of de service worker) die de oude al bewaard had, een mengeling van
+ * oude en nieuwe standen.
+ */
+const DRAAI_VERSIE = 4;
 const frameUrl = (slug: string, breedte: number, f: number) =>
-  asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp`);
+  asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp?v=${DRAAI_VERSIE}`);
 
 /**
  * Welk frame hoort bij afstand o tot het midden: rechts (o > 0) de neus, links (o < 0) de achterkant.
  * Altijd één volledig frame (nooit twee door elkaar: dat gaf spookbeelden en geflikker).
  */
-const frameVoor = (o: number) => Math.max(0, Math.min(FRAMES - 1, Math.round(ZIJ - o * FRAMES_PER_DIA)));
+/**
+ * Frame voor een afstand o tot het midden. Met de tempotabel (src/data/draai-tempo.json, zie scripts/draai-tempo.mjs)
+ * volgens de werkelijke draai: sommige reeksen draaien tussen twee standen niet even ver, en elke stand even lang
+ * tonen gaf dan haperinkjes. De rustposities (000, 060, 120) blijven exact.
+ */
+const frameVoor = (o: number, slug?: string) => {
+  const t = Math.max(0, Math.min(FRAMES - 1, ZIJ - o * FRAMES_PER_DIA));
+  const tabel = slug ? (draaiTempo as Record<string, number[]>)[slug] : undefined;
+  if (!tabel || tabel.length !== FRAMES) return Math.round(t);
+  // Dichtstbijzijnde stand bij de gevraagde draai (0 → 2)
+  const a = t / ZIJ;
+  let lo = 0;
+  let hi = FRAMES - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (tabel[m] <= a) lo = m;
+    else hi = m;
+  }
+  return a - tabel[lo] <= tabel[hi] - a ? lo : hi;
+};
 
 type Beeld = ImageBitmap | HTMLImageElement;
 type Render = {
   canvas: HTMLCanvasElement | null;
   /** Scherpe frames (1200 of 720 px): enkel de rustposities en die rond de huidige stand (zie "Frames laden") */
   frames: (Beeld | null)[];
-  /** Snelle laag (480 px), elk 3e frame: meteen geladen, zodat slepen vanaf het begin vloeiend is */
+  /** Snelle laag (480 px), elk 2e frame: meteen geladen, zodat slepen vanaf het begin vloeiend is */
   snel: (Beeld | null)[];
   doel: number;
   /** Wat er nu op het canvas staat, bv. "m60" (scherp frame 60) of "s63" (snel frame 63) */
   getekend: string;
 };
 
-const SNELLE_STAP = 3;
+const SNELLE_STAP = 2; // snelle laag: elk 2e frame (kleinere stapjes zolang de scherpe beelden laden)
 
 export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
   const n = wagens.length;
@@ -159,12 +185,12 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
       }
       // Ver buiten beeld (o.a. de sprong in de lus): verbergen
       el.style.visibility = Math.abs(o) > 1.45 ? "hidden" : "";
-      renders.current[i].doel = frameVoor(o);
+      renders.current[i].doel = frameVoor(o, wagens[i]?.slug);
       tekenFrame(i);
     });
     const nu = (((Math.round(pos.current) % n) + n) % n) || 0;
     setActief((a) => (a === nu ? a : nu));
-  }, [afstand, n, tekenFrame]);
+  }, [afstand, n, tekenFrame, wagens]);
 
   const lopen = useCallback(() => {
     cancelAnimationFrame(frame.current);
@@ -232,7 +258,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
    * 1. Zodra de pagina geladen is (ook vóór de carrousel in beeld is): per wagen het frame van zijn startpositie, en
    *    daarna voor alle wagens de drie rustposities — recht van voren (000, rechts), zijaanzicht (060, midden), recht van
    *    achteren (120, links). Zo staat elke wagen bij het laden én na elke overgang meteen juist.
-   *    Daarna de snelle laag: elk 3e frame op 480 px, zodat slepen meteen vloeiend is.
+   *    Daarna de snelle laag: elk 2e frame op 480 px, zodat slepen meteen vloeiend is.
    * 2. Zodra de carrousel in de buurt komt: scherpe frames op aanvraag rond de stand die je ziet, met een vaste
    *    geheugenlimiet (48 op gsm, 120 op desktop, plus de rustposities).
    * De breedte (1200 of 720) volgt het startbeeld dat de browser al koos, zodat die beelden uit de cache komen.
@@ -301,7 +327,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
         }),
       );
 
-    // Snelle laag: elk 3e frame van elke wagen (480 px), meteen en tegelijk met de startframes
+    // Snelle laag: elk 2e frame van elke wagen (480 px), meteen en tegelijk met de startframes
     const snelleRij: [number, number][] = [];
     for (let f = 0; f < FRAMES; f += SNELLE_STAP) wagens.forEach((_, i) => snelleRij.push([i, f]));
 
@@ -322,7 +348,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     //    ± 430 MB op gsm, ± 1 GB op desktop). Safari op iPhone sluit en herlaadt een pagina met zoveel geheugen; dat
     //    gebeurde tijdens het scrollen. Nu: de rustposities (hierboven) blijven altijd, en verder enkel de frames rond
     //    de stand die je ziet. Wat het verst van de huidige stand ligt, wordt vrijgegeven zodra de limiet bereikt is.
-    //    Tijdens het draaien vult de snelle laag (elk 3e frame) de gaten, zodat de wagen vloeiend blijft draaien.
+    //    Tijdens het draaien vult de snelle laag (elk 2e frame) de gaten, zodat de wagen vloeiend blijft draaien.
     // Ruimte voor de rustposities + één volledige overgang (2 wagens × 61 frames) + wat marge
     const BUDGET = breedte <= 720 ? 150 : 170;
     /** Frames voor de volgende overgang: niet opruimen tot de carrousel weer ergens anders in rust staat */
@@ -602,8 +628,8 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
                     ref={(el) => {
                       terugvallen.current[i] = el;
                     }}
-                    src={frameUrl(w.slug, 1200, frameVoor(o0))}
-                    srcSet={`${frameUrl(w.slug, 720, frameVoor(o0))} 720w, ${frameUrl(w.slug, 1200, frameVoor(o0))} 1200w`}
+                    src={frameUrl(w.slug, 1200, frameVoor(o0, w.slug))}
+                    srcSet={`${frameUrl(w.slug, 720, frameVoor(o0, w.slug))} 720w, ${frameUrl(w.slug, 1200, frameVoor(o0, w.slug))} 1200w`}
                     sizes="(min-width: 1024px) min(54vw, 58rem), 100vw"
                     alt=""
                     width={1200}
