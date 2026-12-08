@@ -9,8 +9,12 @@ import { IconAttest, IconGlans, IconSchild, IconSleutel, IconWeg } from "@/compo
 /**
  * Hero van de aanbodpagina:
  *
+ * EÉN VEEG / ÉÉN SCROLL: de hero is één scherm hoog. De eerste veeg, scrollbeweging of pijltoets naar beneden (met de
+ * hero bovenaan) start de hele reeks hieronder; die speelt vanzelf af (± 2,8 s, met de finale ± 4,5 s) en het
+ * scrollen staat zolang stil.
+ *
  * 1. Beginbeeld + zoom ("Cartist 04" uit de map Hero Aanbod): de zwarte BMW Alpina met de CARTIST-opdruk op de
- *    voorruit tussen twee groene MINI Cabrio's. Eén scherpe foto (5440×3060) waarop de camera bij het scrollen
+ *    voorruit tussen twee groene MINI Cabrio's. Eén scherpe foto (5440×3060) waarop de camera
  *    vloeiend inzoomt (192 standen, geïnterpoleerd) tot enkel de vectoropdruk overblijft, die uitdooft naar zwart.
  *    Ranke titel bovenaan, klein zinnetje onderaan; die vervagen zodra de zoom begint.
  * 2. Daarna: een statement in het midden. Eén voor één komen de USP's (kwaliteitslabel) tevoorschijn als glazen
@@ -29,11 +33,12 @@ const MAP = "/images/aanbod-hero";
 /** Deel van de scroll waarin de zoom afspeelt */
 const ZOOM_EINDE = 0.45;
 /**
- * Waar de scrollreeks stopt: net nadat de vijfde USP-kaart volledig staat (start 0.51 + 4 × 0.066 + 0.07 ≈ 0.844).
- * Daar start de finale (automatisch, op tijd). De hoogte van .aanbod-hero in globals.css is hierop afgestemd
- * (100svh + 500svh × 0.85 = 525svh). Staande schermen (gsm): 300svh, een korter scrolltraject.
+ * Waar de reeks stopt: net nadat de vijfde USP-kaart volledig staat (start 0.51 + 4 × 0.066 + 0.07 ≈ 0.844).
+ * Daar start de finale (automatisch, op tijd).
  */
 const SCROLL_EINDE = 0.85;
+/** Duur van de reeks (zoom, statement, kaarten) na de eerste veeg of scroll, vóór de finale */
+const AFSPEEL_DUUR = 2800;
 
 /**
  * Is de animatie al eens helemaal afgespeeld? Bewust in het geheugen (niet in sessionStorage): wie terugkomt via een
@@ -246,9 +251,9 @@ export function AanbodHero({
     let raf = 0;
     let vorige = -1;
     let bandKlaar = false;
-    /** Gsm: de zacht gevolgde scrollstand (-1 = nog niet gezet) */
-    let glad = -1;
-    let gladTijd = 0;
+    /** Voortgang van de reeks (0 → 1), loopt vanzelf na de eerste veeg of scroll */
+    let afspeel = 0;
+    let afspelen = 0;
     const bandBaan = band.querySelector<HTMLElement>(".aanbod-band-baan")!;
 
     /*
@@ -412,27 +417,15 @@ export function AanbodHero({
       const r = sec.getBoundingClientRect();
       const vh = window.innerHeight;
       const w = window.innerWidth;
-      const ruw = klem(-r.top / Math.max(1, r.height - vh));
+      // Voortgang van de reeks: loopt vanzelf (zie speelAf), niet meer met het scrollen
+      const ruw = afspeel;
 
-      // Einde van de scrollreeks (de vijfde kaart staat): de finale speelt vanzelf af
+      // Einde van de reeks (de vijfde kaart staat): de finale speelt vanzelf af
       if (ruw >= 0.995) {
         startFinale();
         return;
       }
-
-      // Gsm/tablet: de zoom volgt het scrollen met een korte, zachte vertraging. Een vinger (en het natrillen na een
-      // veeg) geeft onregelmatige scrollstappen; de zoom sprong daar elke keer mee en voelde stroef aan. Nu glijdt hij
-      // telkens vloeiend naar de stand van het scrollen (± 0,1 s). Computers: rechtstreeks, zoals voorheen.
-      const nu = performance.now();
-      if (!aanraak || forceer || glad < 0) glad = ruw;
-      else {
-        const dt = Math.min(64, nu - gladTijd);
-        glad += (ruw - glad) * (1 - Math.exp(-dt / 90));
-        if (Math.abs(ruw - glad) < 0.0004) glad = ruw;
-      }
-      gladTijd = nu;
-      if (glad !== ruw) plan();
-      const p = glad * SCROLL_EINDE;
+      const p = ruw * SCROLL_EINDE;
       const zelfde = Math.abs(p - vorige) < 0.0002;
       vorige = p;
 
@@ -499,6 +492,7 @@ export function AanbodHero({
       if (vastY !== null && Math.abs(window.scrollY - vastY) > 1) window.scrollTo({ top: vastY, behavior: "instant" });
     };
     function zetVast() {
+      if (vastY !== null) return;
       vastY = window.scrollY;
       // Aanraakscherm: het scrollen rechtstreeks uitzetten. Enkel terugzetten bij elke verschuiving (zoals op
       // computers) botst op een iPhone met het natrillen na een veeg: de pagina trok dan heen en weer en de vallende
@@ -593,7 +587,7 @@ export function AanbodHero({
               { transform: naar(-16, kant * -1.5), offset: 0.85, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)" },
               { transform: naar(0, 0), offset: 1 },
             ],
-            { duration: 720, delay: i * 90, fill: "forwards" },
+            { duration: 500, delay: i * 50, fill: "forwards" },
           )
           .finished.then(() => {
             kaart.style.transform = naar(0, 0);
@@ -611,14 +605,15 @@ export function AanbodHero({
       }
 
       /* 3. Beeld zoomt terug uit, de titel komt terug */
-      const duur = 1100;
+      const duur = 800;
       const start = performance.now();
       kop.style.filter = "";
       kop.style.transform = "";
-      kop.animate([{ opacity: 0, transform: "translate3d(0, -1.5rem, 0)" }, { opacity: 1, transform: "none" }], {
-        duration: 650,
-        delay: 200,
-        easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
+      // Titel komt zacht terug (vervagen en licht zakken), gelijk met het uitzoomen
+      kop.animate([{ opacity: 0, transform: "translate3d(0, -0.75rem, 0)" }, { opacity: 1, transform: "none" }], {
+        duration: 1000,
+        delay: 80,
+        easing: "cubic-bezier(0.4, 0, 0.2, 1)", // zacht in én zacht uit: geen plotse start
         fill: "forwards",
       });
       await new Promise<void>((klaar) => {
@@ -646,7 +641,11 @@ export function AanbodHero({
       sec.classList.add("is-klaar");
       tekenZoom(0);
       for (const el of [kop, onder, stmt, gloed, band, ...kaarten]) {
-        el.getAnimations().forEach((a) => a.cancel());
+        // De titel nog rustig laten uitlopen (niet afbreken: dan sprong hij in één keer in beeld)
+        const lopend = el.getAnimations().filter((a) => a.playState === "running");
+        if (el === kop && lopend.length) {
+          Promise.all(lopend.map((a) => a.finished.catch(() => undefined))).then(() => el.getAnimations().forEach((a) => a.cancel()));
+        } else el.getAnimations().forEach((a) => a.cancel());
         el.style.opacity = "";
         el.style.filter = "";
         el.style.transform = "";
@@ -731,6 +730,53 @@ export function AanbodHero({
 
     maat();
     // Al eens afgespeeld (terug via een link of de terugknop): meteen de eindstand
+    /* ——— Eén veeg / één scroll: de hele reeks speelt vanzelf af ——— */
+    sec.classList.add("een-veeg");
+    const zachtInUit = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    function speelAf() {
+      if (afspelen || afgerond) return;
+      sec.classList.add("speelt");
+      zetVast();
+      const start = performance.now();
+      const stap = (nu: number) => {
+        const t = klem((nu - start) / AFSPEEL_DUUR);
+        afspeel = zachtInUit(t);
+        teken();
+        afspelen = t < 1 && !afgerond ? requestAnimationFrame(stap) : 0;
+      };
+      afspelen = requestAnimationFrame(stap);
+    }
+    // Enkel als de hero bovenaan het scherm staat (de bezoeker staat bovenaan de pagina)
+    const bovenaan = () => !afgerond && Math.abs(sec.getBoundingClientRect().top) < 4;
+    const wiel = (e: WheelEvent) => {
+      if (e.deltaY <= 0 || !bovenaan()) return;
+      e.preventDefault();
+      speelAf();
+    };
+    let veegY: number | null = null;
+    const veegStart = (e: TouchEvent) => {
+      veegY = e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    const veeg = (e: TouchEvent) => {
+      if (veegY === null || afspelen || !bovenaan()) return;
+      // Vinger naar boven = naar beneden scrollen
+      if (veegY - e.touches[0].clientY > 6) {
+        if (e.cancelable) e.preventDefault();
+        veegY = null;
+        speelAf();
+      }
+    };
+    const toets = (e: KeyboardEvent) => {
+      if (!["ArrowDown", "PageDown", " ", "End"].includes(e.key) || !bovenaan()) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, button, a, [contenteditable]")) return;
+      e.preventDefault();
+      speelAf();
+    };
+    window.addEventListener("wheel", wiel, { passive: false });
+    window.addEventListener("touchstart", veegStart, { passive: true });
+    window.addEventListener("touchmove", veeg, { passive: false });
+    window.addEventListener("keydown", toets);
+
     if (aanbodKlaar) zetEindstand();
     // Pas één beeld later meten: na een paginawissel zet de site de scrollpositie eerst nog recht (zie NaarBoven)
     else plan(true);
@@ -739,6 +785,12 @@ export function AanbodHero({
     return () => {
       window.removeEventListener("scroll", opScroll);
       window.removeEventListener("resize", opMaat);
+      window.removeEventListener("wheel", wiel);
+      window.removeEventListener("touchstart", veegStart);
+      window.removeEventListener("touchmove", veeg);
+      window.removeEventListener("keydown", toets);
+      cancelAnimationFrame(afspelen);
+      sec.classList.remove("een-veeg", "speelt");
       cancelAnimationFrame(raf);
       cancelAnimationFrame(lus);
       laatLos();
@@ -779,6 +831,12 @@ export function AanbodHero({
               </span>
             ))}
           </h1>
+          {/* Na de finale (gsm/tablet): tussen de titel en de wagen, tot de bezoeker verder scrolt */}
+          <ScrollWijzer
+            className="aanbod-verder aanbod-verder-boven"
+            muisTekst="Scroll nu verder en ontdek ons aanbod"
+            veegTekst="Swipe nu verder en ontdek ons aanbod"
+          />
         </div>
 
         <div className="aanbod-onder">
@@ -789,6 +847,12 @@ export function AanbodHero({
           </div>
         </div>
         <ScrollWijzer />
+        {/* Na de finale (computer): net boven de band met de USP's */}
+        <ScrollWijzer
+          className="aanbod-verder aanbod-verder-onder"
+          muisTekst="Scroll nu verder en ontdek ons aanbod"
+          veegTekst="Swipe nu verder en ontdek ons aanbod"
+        />
 
         {/* ——— Na de zoom: statement en de USP-kaarten ——— */}
         <div aria-hidden="true" className="aanbod-gloed" />

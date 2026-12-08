@@ -126,6 +126,10 @@ export function KlembordFormulier({
     }
 
     setFase("onderweg");
+    // Het begin van het formulier in beeld brengen: de animatie speelt bovenaan het klembord. Op gsm staat de
+    // verstuurknop onderaan een lang formulier en speelde alles anders buiten beeld af.
+    const podiumBoven = podium.getBoundingClientRect().top;
+    if (podiumBoven < 72) window.scrollTo({ top: window.scrollY + podiumBoven - 88, behavior: "smooth" });
     const speel = (el: Element, kf: Keyframe[], opties: KeyframeAnimationOptions) => {
       const a = el.animate(kf, { fill: "both", easing: ZACHT, ...opties });
       animaties.current.push(a);
@@ -139,8 +143,10 @@ export function KlembordFormulier({
     const s = Math.min(0.5, 300 / W, 320 / H); // verkleining (ook begrensd op de hoogte: gsm)
     const w = W * s;
     const h = H * s;
-    const fw = w * 1.16; // map
+    // Map: altijd in dezelfde verhouding (zoals op een computer). Op gsm is het klembord veel hoger dan breed; de map
+    // volgde dat en zag er uitgerekt uit. Het (smalle) klembord schuift er gewoon in het midden in.
     const fh = h * 1.1;
+    const fw = Math.min(W * 0.92, Math.max(w * 1.16, fh * 0.84));
     const fx = (W - fw) / 2;
     const fy = Math.max(16, H * 0.08);
     const cx = (W - w) / 2;

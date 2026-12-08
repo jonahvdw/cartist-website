@@ -4,7 +4,7 @@
  */
 
 export const aanbodHero = {
-  titel: "Aanbod Tweedehands auto’s",
+  titel: "Aanbod Tweedehands Auto’s",
   intro: ["Ontdek hier ons aanbod van tweedehands auto’s.", "Elke wagen bij Cartist wordt met zorg geselecteerd en voorbereid:"],
   kwaliteitslabel: [
     "Volledig technisch in orde.",

@@ -72,7 +72,7 @@ export function HomeHero() {
           </p>
 
           {/* Cijfers uit de copy: drie even grote kaarten die optellen */}
-          <ul className="mt-8 grid max-w-lg grid-cols-3 gap-2 sm:gap-3">
+          <ul className="fhero-cijfers mt-8 grid max-w-lg grid-cols-3 gap-2 sm:gap-3">
             {homeHeroFoto.cijfers.map((c, i) => {
               const Icoon = iconen[c.icoon];
               return (
@@ -104,7 +104,7 @@ export function HomeHero() {
             })}
           </ul>
 
-          <div className="hs hs-tekst mt-10 flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap" style={vertraging(420)}>
+          <div className="hs hs-tekst fhero-knoppen mt-10 flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap" style={vertraging(420)}>
             {homeHero.knoppen.map((knop) => (
               <Knop key={knop.href} href={knop.href} op="zwart">
                 {knop.label}
@@ -116,7 +116,7 @@ export function HomeHero() {
 
       {/* ——— Reviews: over de volle breedte onderaan ——— */}
       {metReviews ? (
-        <div className="hs hs-chip relative pb-6" style={vertraging(600)} data-hero-laatste="">
+        <div className="hs hs-chip fhero-reviews relative pb-6" style={vertraging(600)} data-hero-laatste="">
           <ReviewScroller reviews={reviews} compact />
         </div>
       ) : (

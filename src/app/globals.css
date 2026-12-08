@@ -313,6 +313,14 @@ html[data-js]:not([data-reveal-actief]) [data-reveal]:not([data-zichtbaar]) {
  * Kadrering: op gsm staat de wagen in het midden. Vanaf desktop zoomt de foto in vanaf linksonder, zodat de
  * wagen (in de foto rond 34–74 % breed, 45–81 % hoog) rechts van de tekst en boven de reviews staat.
  */
+/* Lage desktopschermen (bv. laptop): alles compacter, zodat de hero het scherm vult en de reviews onderaan meteen
+   zichtbaar zijn (geen grote lege ruimte boven de titel) */
+@media (min-width: 64rem) and (max-height: 58rem) {
+  .fhero > .fhero-schaduw { padding-top: 0.5rem; padding-bottom: 1.25rem; }
+  .fhero .fhero-cijfers { margin-top: 1.5rem; }
+  .fhero .fhero-knoppen { margin-top: 1.75rem; }
+  .fhero .fhero-reviews { padding-bottom: 1rem; }
+}
 .fhero-beeld {
   object-position: 56% 50%;
 }
@@ -1843,7 +1851,6 @@ main > .aanbod-hero.vlak-donker:first-child {
 
 /* Staand scherm (gsm, tablet) */
 @media (max-width: 1023px) and (orientation: portrait) {
-  .aanbod-hero { height: 300svh; } /* gsm: korter scrollen voor de hele reeks */
   .aanbod-kop { top: clamp(6.25rem, 14svh, 9rem); }
   .aanbod-voet { margin-bottom: 2rem; }
   .aanbod-statement { top: 30%; }
@@ -2491,8 +2498,45 @@ main > .ooh.vlak-donker:first-child {
 .aanbod-hero.is-klaar .aanbod-usps .aanbod-usp { visibility: hidden; }
 /* Het zinnetje komt in de eindstand niet terug: enkel de titel en de kaarten */
 .aanbod-hero.is-klaar .aanbod-onder { opacity: 0; visibility: hidden; }
-.aanbod-hero.is-finale .scroll-wijzer,
-.aanbod-hero.is-klaar .scroll-wijzer { display: none; }
+/* Na de finale: "Scroll/Swipe nu verder en ontdek ons aanbod" onder de titel (boven de wagen) */
+.aanbod-hero .aanbod-verder {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  translate: none;
+  width: max-content;
+  max-width: 100%;
+  margin: clamp(0.75rem, 2svh, 1.25rem) auto 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.5); /* leesbaar, ook als het over de wagen valt (lage schermen) */
+  animation-delay: 0.5s;
+}
+.aanbod-hero .aanbod-verder.is-weg { translate: 0 0.5rem; }
+/* Computer: boven de band met de USP's (onderaan); gsm/tablet: onder de titel */
+.aanbod-hero .aanbod-verder-onder { display: none; }
+@media (min-width: 64rem) {
+  .aanbod-hero .aanbod-verder-boven { display: none; }
+  .aanbod-hero.is-klaar .aanbod-verder-onder {
+    display: flex;
+    position: absolute;
+    left: 50%;
+    bottom: calc(clamp(1rem, 3svh, 1.75rem) + 5.25rem);
+    margin: 0;
+    translate: -50% 0;
+  }
+  .aanbod-hero.is-klaar .aanbod-verder-onder.is-weg { translate: -50% 0.5rem; }
+}
+.aanbod-hero:not(.is-klaar) .aanbod-verder { display: none; }
+@media (max-width: 639px) {
+  .aanbod-hero .aanbod-verder .scroll-wijzer-tekst { letter-spacing: 0.14em; font-size: 0.625rem; }
+}
+
+/* Eén veeg / één scroll (zie AanbodHero.tsx): de hero is één scherm hoog; de reeks speelt vanzelf af */
+.aanbod-hero.een-veeg { height: 100svh; }
+.aanbod-hero.speelt .scroll-wijzer:not(.aanbod-verder) { opacity: 0; }
+.aanbod-hero.is-finale .scroll-wijzer:not(.aanbod-verder),
+.aanbod-hero.is-klaar .scroll-wijzer:not(.aanbod-verder) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .aanbod-band { display: none; }
 }
