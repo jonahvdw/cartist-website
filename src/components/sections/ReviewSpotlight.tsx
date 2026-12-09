@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { flushSync } from "react-dom";
 import { autoscoutScore, bronNaam, googleScore, type Review } from "@/data/review-basis";
 import { cn } from "@/lib/utils";
-import { Container } from "@/components/ui/basis";
+import { Container, Strepen } from "@/components/ui/basis";
 import { IconPijl, IconPijlLinks } from "@/components/ui/Icons";
 import { BronLogo, Initialen, Sterren } from "./ReviewKaart";
 
@@ -444,7 +444,10 @@ export function ReviewSpotlight({
         {/* Kop + schakelaar */}
         <div className="flex flex-col items-center gap-8 text-center">
           <div>
-            <p className="t-bovenlabel text-link-donker">{label}</p>
+            <p className="t-bovenlabel flex items-center justify-center gap-3 text-link-donker">
+              <Strepen className="h-3.5 w-[17px] shrink-0" />
+              {label}
+            </p>
             <h2 className="t-h1 mt-3 text-balance">{titel}</h2>
           </div>
           <div role="tablist" aria-label="Kies de bron van de reviews" className="inline-flex rounded-full border border-white/15 bg-white/5 p-1.5">

@@ -25,7 +25,7 @@ import { alpinaCrops } from "@/data/alpina-crops";
  *   naar WebP met scripts/alpina-mobiel.mjs) — showroom en wagen in één beeld;
  * - reeksen: tot 1023 px breed liggend "touch" (192 beelden, licht); daarboven large (4K) of medium,
  *   en small (enkel de even hoeken) bij databesparing — volgens "Cartist-Hero-Responsive";
- * - computers: horizontaal slepen over de wagen draait hem ook (de pagina scrolt mee); gsm/tablet: enkel scrollen;
+ * - de wagen draait enkel met het scrollen (niet te slepen of te vegen, op geen enkel toestel);
  * - alle hoeken worden als (klein, gecomprimeerd) bestand op de achtergrond binnengehaald zodra de hero in beeld is;
  *   enkel de hoeken rond de huidige stand worden uitgepakt (zie "BEELDEN VAN DE DRAAI"). Tot een hoek klaarstaat,
  *   blijft het vorige beeld staan (de wagen draait altijd mee in de scrollrichting).
@@ -662,50 +662,7 @@ export function AlpinaHero({
     );
     waarnemer.observe(sectie);
 
-    // ——— Slepen / vegen: horizontaal over de wagen draait hem (de pagina scrolt mee), verticaal scrolt gewoon ———
-    let sleep: { id: number; x: number; y: number; p: number; bezig: boolean } | null = null;
-    const voortgang = () => {
-      const r = sectie.getBoundingClientRect();
-      return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - window.innerHeight)));
-    };
-    const neer = (e: PointerEvent) => {
-      if (!e.isPrimary || e.button !== 0) return;
-      sleep = { id: e.pointerId, x: e.clientX, y: e.clientY, p: voortgang(), bezig: false };
-    };
-    const beweeg = (e: PointerEvent) => {
-      if (!sleep || e.pointerId !== sleep.id) return;
-      const dx = sleep.x - e.clientX;
-      const dy = sleep.y - e.clientY;
-      if (!sleep.bezig) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
-        if (Math.abs(dy) > Math.abs(dx)) {
-          sleep = null; // verticaal: gewoon scrollen
-          return;
-        }
-        sleep.bezig = true;
-        doek.setPointerCapture(e.pointerId);
-        doek.classList.add("sleept");
-      }
-      const r = sectie.getBoundingClientRect();
-      const bereik = Math.max(1, r.height - window.innerHeight);
-      const p = Math.min(1, Math.max(0, sleep.p + dx / doek.clientWidth));
-      window.scrollTo({ top: window.scrollY + r.top + bereik * p, behavior: "instant" });
-    };
-    const los = () => {
-      sleep = null;
-      doek.classList.remove("sleept");
-    };
-    // Gsm/tablet: niet met de vinger te draaien, enkel met het scrollen (geen extra werk bij elke aanraking, en de
-    // pagina scrolt gewoon verder als je over de wagen veegt). Computers: slepen met de muis blijft.
-    const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
-    if (aanraak) Object.assign(doek.style, { touchAction: "auto", cursor: "default" });
-    else {
-      doek.addEventListener("pointerdown", neer);
-      doek.addEventListener("pointermove", beweeg);
-      doek.addEventListener("pointerup", los);
-      doek.addEventListener("pointercancel", los);
-      doek.addEventListener("lostpointercapture", los);
-    }
+    // Geen slepen of vegen over de wagen: hij draait enkel met het scrollen (op elk toestel)
 
     window.addEventListener("scroll", plan, { passive: true });
     herschaal();
@@ -717,11 +674,6 @@ export function AlpinaHero({
       bandRo.disconnect();
       waarnemer.disconnect();
       window.removeEventListener("scroll", plan);
-      doek.removeEventListener("pointerdown", neer);
-      doek.removeEventListener("pointermove", beweeg);
-      doek.removeEventListener("pointerup", los);
-      doek.removeEventListener("pointercancel", los);
-      doek.removeEventListener("lostpointercapture", los);
       cancelAnimationFrame(rafTeken);
       cancelAnimationFrame(introRaf);
       [...klaar.keys()].forEach(vergeet);
@@ -774,7 +726,11 @@ export function AlpinaHero({
           {/* Reusachtige titel (strepen ervoor) met de eyebrow erboven, uitgelijnd op de J: schuiven samen mee */}
           <div ref={bandRef} aria-hidden="true" className="alpina-band">
             <span className="alpina-band-tekst">
-              <span className="alpina-eyebrow">{eyebrow}</span>
+              <span className="alpina-eyebrow">
+                {eyebrow}
+                {/* Computer: de scroll-aanwijzing naast de eyebrow; schuift mee met de titel (en verdwijnt zo uit beeld) */}
+                <ScrollWijzer className="alpina-scroll-naast" blijft />
+              </span>
               <Strepen className="alpina-titel-strepen" />
               <span className="alpina-titel">
                 {bandWoorden.map((woord, i) => {
@@ -795,14 +751,13 @@ export function AlpinaHero({
             </span>
           </div>
 
-          {/* Kaart: desktop rechts naast de wagen; gsm/tablet compact rechtsboven. Gsm: de veeg-aanwijzing links naast
-              de kaart, zichtbaar tot de draai helemaal voorbij is */}
+          {/* Kaart: desktop rechts naast de wagen; gsm/tablet compact rechtsboven. Gsm/tablet: de veeg-aanwijzing links
+              naast de kaart (verticaal gecentreerd, links uitgelijnd), zichtbaar tot de draai helemaal voorbij is */}
           <div className="alpina-kaart-plaats">
             {kaart}
             <ScrollWijzer className="alpina-swipe" totEinde />
           </div>
 
-          <ScrollWijzer className="alpina-scroll" />
         </div>
       </section>
     </>

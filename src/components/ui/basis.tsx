@@ -125,10 +125,6 @@ export function KnopSecundair({ className, children, ...rest }: React.ButtonHTML
   );
 }
 
-/** Bovenlabel: DM Sans 650, 12 px, hoofdletters, kobalt (of lichtblauw op zwart). */
-export function Bovenlabel({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("t-bovenlabel mb-4 text-[var(--kleur-link)]", className)}>{children}</p>;
-}
 
 /** Sectie met standaard verticale ruimte. */
 export function Sectie({

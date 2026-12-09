@@ -40,14 +40,11 @@ const bronnen = {
  *   1920 × 720), zodat hij niet op en neer wipt of groter en kleiner wordt. De meting wordt over enkele frames
  *   uitgevlakt, zodat er geen trilling ontstaat.
  * - opkuisen: false als de bron al proper is uitgesneden (geen wagenmasker, randen en schaduw blijven ongemoeid).
- * - schaduw: factor voor de dekking van de schaduw onder de wagen (donkere, halfdoorzichtige pixels), wanneer de
- *   aangeleverde schaduw bleker is dan bij de andere wagens (bv. 1.55: de donkere kern onder de wagen zoals bij de
- *   Cabrio en de i3, met dezelfde zachte uitloop).
  * - vast: true voor nette draaitafels (vaste camera, 121 gelijke stappen, bv. 1920 × 1080): geen herverdeling en één
  *   vaste schaal en grondlijn voor de hele reeks (mediaan), zodat de echte verhoudingen per aanzicht blijven.
  */
 const stabiliseren = {
-  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false, schaduw: 1.55 },
+  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
 };
 /**
  * Zichtbare grootte in de carrousel: elke wagen ± even groot, ook al verschillen ze in lengte (een C1 is veel korter
@@ -80,19 +77,9 @@ const laadRuw = (bestand) =>
  */
 const RAND = 3;
 const SCHADUW_NAAST = 160;
-/** Schaduw versterken: dekking van donkere, halfdoorzichtige pixels × factor (de wagen zelf is dekkend en blijft) */
-function versterkSchaduw(data, factor) {
-  if (!factor || factor === 1) return;
-  for (let p = 0; p < data.length; p += 4) {
-    const a = data[p + 3];
-    if (a && a < 245 && data[p] < 70 && data[p + 1] < 70 && data[p + 2] < 70) data[p + 3] = Math.min(255, Math.round(a * factor));
-  }
-}
-
-async function schoon(bestand, maskerBestand, schaduw) {
+async function schoon(bestand, maskerBestand) {
   const { data, info } = await laadRuw(bestand).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
-  versterkSchaduw(data, schaduw);
   if (!maskerBestand || !existsSync(maskerBestand)) return { data, w, h };
   const masker = await sharp(maskerBestand).resize(w, h).extractChannel(0).raw().toBuffer();
   const n = w * h;
@@ -193,7 +180,7 @@ async function stabiliseer(bron, frames, cfg, maskers) {
   }
   const beelden = [];
   for (const k of index)
-    beelden.push(await schoon(path.join(bron, frames[k]), maskers && path.join(maskers, frames[k].replace(/\.\w+$/, ".png")), cfg.schaduw));
+    beelden.push(await schoon(path.join(bron, frames[k]), maskers && path.join(maskers, frames[k].replace(/\.\w+$/, ".png"))));
   const kaders = beelden.map(kader);
   const mediaan = (r) => [...r].sort((x, y) => x - y)[Math.floor(r.length / 2)];
   const hoogtes = cfg.vast
@@ -255,14 +242,16 @@ async function herschaal(beeld, factor) {
 /**
  * Compressie, afgestemd op kwaliteit (gemeten: ± 40 dB PSNR tegenover het onverkleinde beeld, ook vergroot geen zichtbaar
  * verschil) en zo licht mogelijk: 30–40 % kleiner dan q72, dus sneller binnen en sneller uitgepakt op gsm.
- * SVG-bronnen iets hoger (hun vlakke verlopen tonen anders vlekjes).
+ * SVG-bronnen iets hoger (hun vlakke verlopen tonen anders vlekjes). Dekking (alfa) van de scherpe frames op 80: zo
+ * zacht als verliesloos (op 70 kregen zachte, brede schaduwen trapjes), maar lichter; verliesloos maakte de frames
+ * ± 40 % zwaarder en de 330e haperde bij het eerste vegen. De snelle laag (480 px, meteen vervangen) op 70: licht.
  */
 const kwaliteit = (bestand, snel = false) =>
   bestand.endsWith(".svg")
-    ? { quality: snel ? 76 : 84, alphaQuality: 90, effort: 6 }
+    ? { quality: snel ? 76 : 84, alphaQuality: 100, effort: 6 }
     : snel
-      ? { quality: 58, alphaQuality: 65, effort: 6, smartSubsample: true }
-      : { quality: 62, alphaQuality: 70, effort: 6, smartSubsample: true };
+      ? { quality: 58, alphaQuality: 70, effort: 6, smartSubsample: true }
+      : { quality: 62, alphaQuality: 80, effort: 6, smartSubsample: true };
 
 const STAP = 1; // alle 121 frames: een vloeiende draai zonder tussenbeelden te mengen
 const BREEDTES = [1200, 960, 720]; // 1200 computer, 960 gsm (scherp op 2× schermen), 720 kleine schermen

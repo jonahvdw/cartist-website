@@ -935,9 +935,10 @@ export function AanbodHero({
               </span>
             ))}
           </h1>
-          {/* Na de finale (gsm/tablet): tussen de titel en de wagen, tot de bezoeker verder scrolt */}
+          {/* Na de finale (gsm/tablet): tussen de titel en de wagen; blijft daarna altijd staan */}
           <ScrollWijzer
             className="aanbod-verder aanbod-verder-boven"
+            blijft
             muisTekst="Scroll nu verder en ontdek ons aanbod"
             veegTekst="Swipe nu verder en ontdek ons aanbod"
           />
@@ -951,9 +952,10 @@ export function AanbodHero({
           </div>
         </div>
         <ScrollWijzer />
-        {/* Na de finale (computer): net boven de band met de USP's */}
+        {/* Na de finale (computer): net boven de band met de USP's; blijft daarna altijd staan */}
         <ScrollWijzer
           className="aanbod-verder aanbod-verder-onder"
+          blijft
           muisTekst="Scroll nu verder en ontdek ons aanbod"
           veegTekst="Swipe nu verder en ontdek ons aanbod"
         />

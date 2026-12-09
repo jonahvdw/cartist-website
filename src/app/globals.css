@@ -378,8 +378,8 @@ html[data-hero="speel"][data-intro="actief"] .fhero .hs {
 .kruis-embleem {
   display: inline-block;
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   perspective: 180px;
   filter: drop-shadow(0 4px 10px rgb(231 61 35 / 0.35));
 }
@@ -584,6 +584,24 @@ html[data-hero="speel"][data-intro="actief"] .fhero .hs {
 }
 .samenvatting-kortom .kortom-woord {
   transform-origin: 0 0;
+}
+/* "Scroll verder" rechtsonder (computer, enkel in de vastgezette stand, zodra "Kortom" groot staat) */
+.samenvatting .kortom-verder { display: none; }
+@media (min-width: 1024px) {
+  .samenvatting[data-pin] .kortom-verder {
+    display: flex;
+    left: auto;
+    right: max(2rem, calc((100vw - 80rem) / 2 + 2rem));
+    bottom: 2rem;
+    translate: 0 0.5rem;
+    color: rgb(0 0 0 / 0.65);
+    opacity: 0;
+    animation: none;
+  }
+  .samenvatting[data-kortom-groot] .kortom-verder {
+    opacity: 1;
+    translate: none;
+  }
 }
 .samenvatting-knop {
   transform-origin: 50% 0;
@@ -1262,6 +1280,7 @@ a.formulier-contact:hover {
   will-change: transform;
 }
 
+
 /* "Sleep"-bolletje */
 .ac-sleep {
   position: absolute;
@@ -1310,8 +1329,7 @@ main > .alpina-hero.vlak-donker:first-child {
   overflow: hidden;
 }
 .alpina-doek {
-  cursor: grab;
-  touch-action: pan-y pinch-zoom; /* horizontaal vegen = draaien, verticaal = scrollen */
+  /* Niet te slepen: de wagen draait enkel met het scrollen */
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1335,7 +1353,6 @@ main > .alpina-hero.vlak-donker:first-child {
       linear-gradient(270deg, rgb(13 13 17 / 0.55) 0%, transparent 32%);
   }
 }
-.alpina-doek.sleept { cursor: grabbing; }
 /* Gradenteller: 0° … 360° met een balk */
 .alpina-graden {
   pointer-events: none;
@@ -1966,21 +1983,34 @@ main > .aanbod-hero.vlak-donker:first-child {
   .scroll-wijzer-tekst-veeg { display: inline; }
 }
 
-/* Onderhoud-hero: op gsm (aanraakscherm, smal) de veeg-aanwijzing links naast de kaart, tot de draai voorbij is;
-   elders de gewone aanwijzer onderaan */
+/* Onderhoud-hero: de scroll-aanwijzing blijft staan tot de draai helemaal voorbij is.
+   Computer: naast de eyebrow "Onderhoud en herstellingen" (schuift mee met de titel).
+   Gsm/tablet: links naast de kaart, verticaal gecentreerd op de kaart, links uitgelijnd. */
+.alpina-eyebrow:has(.alpina-scroll-naast) {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+.alpina-hero .alpina-scroll-naast {
+  position: static;
+  translate: none;
+  text-shadow: none;
+}
 .alpina-swipe { display: none; }
-@media (hover: none) and (pointer: coarse) and (max-width: 639px) {
-  .alpina-scroll { display: none; }
+@media (max-width: 1023px) {
+  .alpina-hero .alpina-scroll-naast { display: none; }
   .alpina-swipe {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.4rem;
     left: auto;
-    right: calc(100% + 0.5rem);
+    right: calc(100% + 0.75rem);
     bottom: auto;
     top: 50%;
     translate: 0 -50%;
-    width: calc(100vw - 100% - 2.5rem);
+    width: max-content;
+    max-width: calc(100vw - 100% - 2.5rem);
   }
   .alpina-swipe.is-weg { translate: 0 calc(-50% + 0.5rem); }
 }
@@ -2495,7 +2525,6 @@ main > .ooh.vlak-donker:first-child {
   background: rgb(0 0 0 / 0.5); /* leesbaar, ook als het over de wagen valt (lage schermen) */
   animation-delay: 0.5s;
 }
-.aanbod-hero .aanbod-verder.is-weg { translate: 0 0.5rem; }
 /* Computer: boven de band met de USP's (onderaan); gsm/tablet: onder de titel */
 .aanbod-hero .aanbod-verder-onder { display: none; }
 @media (min-width: 64rem) {
@@ -2508,7 +2537,6 @@ main > .ooh.vlak-donker:first-child {
     margin: 0;
     translate: -50% 0;
   }
-  .aanbod-hero.is-klaar .aanbod-verder-onder.is-weg { translate: -50% 0.5rem; }
 }
 .aanbod-hero:not(.is-klaar) .aanbod-verder { display: none; }
 @media (max-width: 639px) {
@@ -3027,4 +3055,14 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 }
 .sterren::after {
   width: calc(var(--vol) * (var(--ster) + 2px) + var(--half) * var(--ster) / 2);
+}
+
+/* Probleemsecties (Pijnpunt, variant "centraal"): slotzin ("En jij staat stil.") half zo groot als t-display */
+.pijn-slot {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 0.5rem + 2.667vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 750;
+  font-stretch: 96%;
+  letter-spacing: -0.03em;
 }

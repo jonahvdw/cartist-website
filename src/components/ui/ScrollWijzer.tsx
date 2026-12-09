@@ -7,16 +7,20 @@ import { useEffect, useRef } from "react";
  * een muisje met een bolletje dat naar beneden glijdt en het woord "Scroll". Op aanraakschermen (gsm, tablet)
  * in de plaats een vinger die naar boven veegt met het woord "Swipe".
  * Verdwijnt zodra de bezoeker begint te scrollen en komt terug bovenaan de pagina. Met `totEinde` blijft hij staan tot
- * de scrollanimatie van de hero (de omringende <section>) voorbij is.
+ * de scrollanimatie van de hero (de omringende <section>) voorbij is. Met `blijft` verdwijnt hij nooit (bv. "Scroll nu
+ * verder en ontdek ons aanbod" na de finale van de aanbodhero).
  */
 export function ScrollWijzer({
   className = "",
   totEinde = false,
+  blijft = false,
   muisTekst = "Scroll",
   veegTekst = "Swipe",
 }: {
   className?: string;
   totEinde?: boolean;
+  /** Altijd blijven staan, ook na het scrollen */
+  blijft?: boolean;
   /** Tekst bij een muis (computer) en bij een aanraakscherm (gsm, tablet) */
   muisTekst?: string;
   veegTekst?: string;
@@ -25,7 +29,7 @@ export function ScrollWijzer({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || blijft) return;
     let raf = 0;
     const sectie = totEinde ? el.closest("section") : null;
     const kijk = () => {
@@ -45,7 +49,7 @@ export function ScrollWijzer({
       window.removeEventListener("scroll", opScroll);
       cancelAnimationFrame(raf);
     };
-  }, [totEinde]);
+  }, [totEinde, blijft]);
 
   return (
     <div ref={ref} aria-hidden="true" className={`scroll-wijzer ${className}`}>

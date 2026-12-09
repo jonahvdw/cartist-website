@@ -4,6 +4,7 @@ import { Beeld } from "@/components/ui/Beeld";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { asset } from "@/lib/utils";
 import { Container, Knop } from "@/components/ui/basis";
+import { ScrollWijzer } from "@/components/ui/ScrollWijzer";
 import { IconBliksem, IconDiagnose, IconDruppel, IconHart, IconMensen, IconOog, IconSleutel } from "@/components/ui/Icons";
 
 /**
@@ -342,6 +343,8 @@ export function Samenvatting({
       knopVak.style.transform = p > 0 ? `translateY(${stand.knopDy * e}px) scale(${1 + (stand.groei - 1) * e})` : "";
       // Kleurgolf: loopt vanaf het moment dat "Kortom" begint te groeien
       tekst.classList.toggle("kleur", p > 0);
+      // "Scroll verder" rechtsonder: zodra "Kortom" (bijna) volledig groot staat, tot het einde van de sectie
+      sectie.toggleAttribute("data-kortom-groot", p > 0.9 && r.bottom > window.innerHeight + 2);
       // "Kortom" begint te groeien: de USP's staan er meteen volledig (de rit speelt niet opnieuw bij terug naar boven)
       if (p > 0) ritRef.current.voltooi(); // doet niets als de eindstand er al staat
     };
@@ -364,6 +367,7 @@ export function Samenvatting({
       window.removeEventListener("resize", plan);
       cancelAnimationFrame(frame);
       delete sectie.dataset.pin;
+      sectie.removeAttribute("data-kortom-groot");
       sectie.style.height = "";
       klein.forEach((w) => (w.style.transform = ""));
 
@@ -500,6 +504,9 @@ export function Samenvatting({
         <div ref={maatRef} aria-hidden="true" className="kortom-maat t-h2 text-center text-balance">
           {kortomWoorden()}
         </div>
+
+        {/* Computer: "Scroll verder" rechtsonder zodra "Kortom" groot staat, tot de sectie voorbij is */}
+        <ScrollWijzer className="kortom-verder" blijft muisTekst="Scroll verder" veegTekst="Swipe verder" />
 
         {/* Sjabloon van de wagen (wordt per regel gekopieerd) */}
         <span ref={autoRef} aria-hidden="true" className="usp-auto usp-auto-sjabloon">

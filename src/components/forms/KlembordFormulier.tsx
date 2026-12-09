@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { asset, cn } from "@/lib/utils";
-import { KnopButton } from "@/components/ui/basis";
+import { KnopButton, Strepen } from "@/components/ui/basis";
 import { beschikbareWagens } from "@/data/wagens";
 import { Keuzelijst } from "./Keuzelijst";
 
@@ -262,7 +262,10 @@ export function KlembordFormulier({
           {/* Blad */}
           <div className="klembord-blad">
             <div className="flex items-center justify-between gap-4 border-b border-lijn pb-4">
-              <p className="t-bovenlabel text-tekst-2">Contactformulier</p>
+              <p className="t-bovenlabel flex items-center gap-3 text-tekst-2">
+                <Strepen className="h-3.5 w-[17px] shrink-0" />
+                Contactformulier
+              </p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img decoding="async" src={asset("/logo/cartist-beeldmerk-160.webp")} alt="" width={32} height={32} className="size-7" />
             </div>

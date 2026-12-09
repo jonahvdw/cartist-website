@@ -8,8 +8,10 @@ import { asset, cn } from "@/lib/utils";
  * Open rijen in plaats van kaarten: elk misbruik staat op een eigen regel, als een klachtenlijst.
  * De amplificatie volgt als groot statement over de volle breedte.
  *
- * variant="centraal" (homepagina): alles gecentreerd — titel, body, de punten in twee kolommen van drie,
- * dan de tweede body ("Zónder auto…") en tot slot het statement ("En jij staat stil.").
+ * variant="centraal" (homepagina, onderhoud): alles gecentreerd — titel, body, de punten in twee kolommen van drie,
+ * dan de tweede body ("Zónder auto…") en tot slot het statement ("En jij staat stil.", half zo groot als een display-
+ * titel). De tekstblokken onder de lijst zijn even breed als de lijst (max-w-4xl): zinnen die op één regel passen, staan
+ * op één regel.
  */
 export function Pijnpunt({
   titel,
@@ -53,7 +55,7 @@ export function Pijnpunt({
             )}
             {/* Titel: op desktop op één lijn */}
             <h2 className="t-h1 text-balance lg:whitespace-nowrap">{titel}</h2>
-            {intro && <div className="t-intro mx-auto mt-6 max-w-2xl text-tekst-2-donker">{intro}</div>}
+            {intro && <div className="t-intro mx-auto mt-6 max-w-4xl text-balance text-tekst-2-donker">{intro}</div>}
           </div>
 
           {/* De punten: twee kolommen van drie (op gsm onder elkaar) */}
@@ -71,19 +73,19 @@ export function Pijnpunt({
                 data-reveal=""
                 style={stagger(i)}
                 className={cn(
-                  "flex items-center gap-4 border-b border-lijn-donker py-4 sm:py-5",
+                  "flex items-center gap-3.5 border-b border-lijn-donker py-3.5 sm:py-4",
                   oneven && i === punten.length - 1 && "sm:col-span-2 sm:mx-auto sm:w-[calc(50%-1.25rem)]",
                 )}
               >
                 <KruisEmbleem />
-                <span className="t-intro">{punt}</span>
+                <span className="t-body">{punt}</span>
               </li>
             ))}
           </ul>
 
           {slotTekst ? (
             /* Slottekst in de opgegeven volgorde, de eerste zin vetgedrukt */
-            <div data-reveal="" className="mx-auto mt-12 flex max-w-2xl flex-col items-center">
+            <div data-reveal="" className="mx-auto mt-12 flex max-w-4xl flex-col items-center">
               <span aria-hidden="true" className="mb-6 block h-1 w-16 bg-vermiljoen" />
               {slotTekst.map((zin, i) =>
                 i === 0 ? (
@@ -101,7 +103,7 @@ export function Pijnpunt({
             <>
               {/* Tweede body */}
               {rest.length > 0 && (
-                <div data-reveal="" className="t-intro mx-auto mt-12 max-w-2xl space-y-1 text-tekst-2-donker">
+                <div data-reveal="" className="t-intro mx-auto mt-12 max-w-4xl space-y-1 text-balance text-tekst-2-donker">
                   {rest.map((zin) => (
                     <p key={zin}>{zin}</p>
                   ))}
@@ -111,7 +113,7 @@ export function Pijnpunt({
               {/* Amplificatie */}
               <div data-reveal="" className="mt-8 flex flex-col items-center">
                 <span aria-hidden="true" className="mb-6 block h-1 w-16 bg-vermiljoen" />
-                <p className="t-display text-balance">{eerste}</p>
+                <p className="pijn-slot text-balance">{eerste}</p>
               </div>
             </>
           )}

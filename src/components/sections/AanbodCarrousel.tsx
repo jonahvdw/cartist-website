@@ -6,7 +6,7 @@ import type { CSSProperties } from "react";
 import { garantieVan, modelTeken, type Wagen } from "@/data/wagens";
 import draaiTempo from "@/data/draai-tempo.json";
 import { asset, cn, formatKm, formatPrijs } from "@/lib/utils";
-import { Container, Knop } from "@/components/ui/basis";
+import { Container, Knop, Strepen } from "@/components/ui/basis";
 
 /**
  * AANBODCARROUSEL — de wagens uit ons aanbod onder de hero (naar de tweede screenrecording in /inspiratie).
@@ -45,7 +45,7 @@ const uitlopen = (t: number) => 1 - Math.pow(1 - t, 3);
  * draai van een wagen): anders toont een browser (of de service worker) die de oude al bewaard had, een mengeling van
  * oude en nieuwe standen.
  */
-const DRAAI_VERSIE = 9;
+const DRAAI_VERSIE = 12;
 const frameUrl = (slug: string, breedte: number, f: number) =>
   asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp?v=${DRAAI_VERSIE}`);
 
@@ -448,10 +448,29 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
     // volgende van vooraanzicht (000) naar zijaanzicht (060). Die frames in de volgorde waarin ze nodig zijn.
     let voorbereid = NaN;
     voorbereidRef.current = (k) => {
-      if (!mag || k === voorbereid) return;
-      voorbereid = k;
+      if (k === voorbereid) return;
       const nu = ((k % n) + n) % n;
       const volgende = (nu + 1) % n;
+      // Snelle laag: eerst wat de overgangen vanaf deze stand nodig hebben, in de volgorde waarin ze getoond worden
+      // (vooruit: deze wagen 060 → 120 en de volgende 000 → 060; achteruit: deze 060 → 000 en de vorige 120 → 060).
+      // Anders bleef de draai bij een vroege veeg even hangen tot de frames van die wagen aan de beurt waren.
+      const vorige = (nu - 1 + n) % n;
+      const volgorde = new Map<string, number>();
+      for (let t = 0; t <= FRAMES_PER_DIA; t++) {
+        for (const [i, f] of [
+          [nu, ZIJ + t],
+          [volgende, ZIJ - FRAMES_PER_DIA + t],
+          [nu, ZIJ - t],
+          [vorige, ZIJ + FRAMES_PER_DIA - t],
+        ] as const) {
+          const k2 = `${i}|${f}`;
+          if (!volgorde.has(k2)) volgorde.set(k2, volgorde.size);
+        }
+      }
+      const rang = ([i, f]: [number, number]) => volgorde.get(`${i}|${f}`) ?? Infinity;
+      snelleRij.sort((a, b) => rang(a) - rang(b));
+      if (!mag) return;
+      voorbereid = k;
       voorkeur = new Set();
       const rij: [number, number][] = [];
       for (let t = 1; t <= FRAMES_PER_DIA; t++) {
@@ -693,7 +712,10 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
 
         {/* Kop van de sectie (blijft staan) + bediening */}
         <Container className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-10 text-center lg:pt-14">
-          <p className="t-bovenlabel text-link">Ons aanbod</p>
+          <p className="t-bovenlabel flex items-center justify-center gap-3 text-link">
+            <Strepen className="h-3.5 w-[17px] shrink-0" />
+            Ons aanbod
+          </p>
           <h2 className="t-h2 mt-3 text-balance hyphens-auto">Tweedehandswagens in de spotlight</h2>
         </Container>
 
