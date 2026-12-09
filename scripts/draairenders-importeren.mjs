@@ -10,7 +10,7 @@
  *   zodat slepen vanaf het begin vloeiend is; de scherpe frames nemen het over zodra ze binnen zijn.
  *
  * Gebruik:  node scripts/draairenders-importeren.mjs            (alle wagens)
- *           node scripts/draairenders-importeren.mjs citroen-c1  (enkel die wagen(s))
+ *           node scripts/draairenders-importeren.mjs bmw-330e  (enkel die wagen(s))
  * Nieuwe wagen? Voeg hieronder een regel toe en zet `draairender: true` bij de wagen in src/data/wagens.ts.
  */
 import { execFileSync } from "node:child_process";
@@ -30,7 +30,6 @@ const bronnen = {
   "bmw-118i-cabrio": "BMW 118i CABRIO for sale /Animatie aanbod homepagina/Cartist-Cabrio-WebP/Draai",
   "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw Aanbod Homepage/Cartist-BMW-3-Reeks-Vrijstaand-WebP/Draai",
   "bmw-i3": "BMW i3 For Sale/Aanbod homepagina animatie/Cartist-i3-WebP/Draai",
-  "citroen-c1": "Citroën C1/Citroen-C1-Wit aanbod homepagina/Cartist-Citroen-C1-Vrijstaand-WebP/Draai",
 };
 /**
  * Reeksen die niet als nette draaitafel (8:3, 121 gelijke standen) zijn aangeleverd. Per wagen:
@@ -41,12 +40,14 @@ const bronnen = {
  *   1920 × 720), zodat hij niet op en neer wipt of groter en kleiner wordt. De meting wordt over enkele frames
  *   uitgevlakt, zodat er geen trilling ontstaat.
  * - opkuisen: false als de bron al proper is uitgesneden (geen wagenmasker, randen en schaduw blijven ongemoeid).
+ * - schaduw: factor voor de dekking van de schaduw onder de wagen (donkere, halfdoorzichtige pixels), wanneer de
+ *   aangeleverde schaduw bleker is dan bij de andere wagens (bv. 1.55: de donkere kern onder de wagen zoals bij de
+ *   Cabrio en de i3, met dezelfde zachte uitloop).
  * - vast: true voor nette draaitafels (vaste camera, 121 gelijke stappen, bv. 1920 × 1080): geen herverdeling en één
  *   vaste schaal en grondlijn voor de hele reeks (mediaan), zodat de echte verhoudingen per aanzicht blijven.
  */
 const stabiliseren = {
-  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
-  "citroen-c1": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
+  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false, schaduw: 1.55 },
 };
 /**
  * Zichtbare grootte in de carrousel: elke wagen ± even groot, ook al verschillen ze in lengte (een C1 is veel korter
@@ -58,7 +59,6 @@ const grootte = {
   "bmw-118i-cabrio": 0.906,
   "bmw-i3": 0.984,
   "bmw-330e": 0.922,
-  "citroen-c1": 1.05, // iets kleiner: de antenne mag de bovenrand niet raken
 };
 /** Grondlijn als deel van de beeldhoogte (8:3-kader), het vaste punt bij het schalen */
 const GROND = 665 / 720;
@@ -80,9 +80,19 @@ const laadRuw = (bestand) =>
  */
 const RAND = 3;
 const SCHADUW_NAAST = 160;
-async function schoon(bestand, maskerBestand) {
+/** Schaduw versterken: dekking van donkere, halfdoorzichtige pixels × factor (de wagen zelf is dekkend en blijft) */
+function versterkSchaduw(data, factor) {
+  if (!factor || factor === 1) return;
+  for (let p = 0; p < data.length; p += 4) {
+    const a = data[p + 3];
+    if (a && a < 245 && data[p] < 70 && data[p + 1] < 70 && data[p + 2] < 70) data[p + 3] = Math.min(255, Math.round(a * factor));
+  }
+}
+
+async function schoon(bestand, maskerBestand, schaduw) {
   const { data, info } = await laadRuw(bestand).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
+  versterkSchaduw(data, schaduw);
   if (!maskerBestand || !existsSync(maskerBestand)) return { data, w, h };
   const masker = await sharp(maskerBestand).resize(w, h).extractChannel(0).raw().toBuffer();
   const n = w * h;
@@ -183,7 +193,7 @@ async function stabiliseer(bron, frames, cfg, maskers) {
   }
   const beelden = [];
   for (const k of index)
-    beelden.push(await schoon(path.join(bron, frames[k]), maskers && path.join(maskers, frames[k].replace(/\.\w+$/, ".png"))));
+    beelden.push(await schoon(path.join(bron, frames[k]), maskers && path.join(maskers, frames[k].replace(/\.\w+$/, ".png")), cfg.schaduw));
   const kaders = beelden.map(kader);
   const mediaan = (r) => [...r].sort((x, y) => x - y)[Math.floor(r.length / 2)];
   const hoogtes = cfg.vast

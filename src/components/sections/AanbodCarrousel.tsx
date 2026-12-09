@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { garantieVan, modelTeken, type Wagen } from "@/data/wagens";
@@ -46,7 +45,7 @@ const uitlopen = (t: number) => 1 - Math.pow(1 - t, 3);
  * draai van een wagen): anders toont een browser (of de service worker) die de oude al bewaard had, een mengeling van
  * oude en nieuwe standen.
  */
-const DRAAI_VERSIE = 8;
+const DRAAI_VERSIE = 9;
 const frameUrl = (slug: string, breedte: number, f: number) =>
   asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp?v=${DRAAI_VERSIE}`);
 
@@ -694,8 +693,8 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
 
         {/* Kop van de sectie (blijft staan) + bediening */}
         <Container className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-10 text-center lg:pt-14">
-          <p className="t-bovenlabel text-link">Tweedehandswagens in de spotlight</p>
-          <h2 className="t-h2 mt-3">Ons aanbod</h2>
+          <p className="t-bovenlabel text-link">Ons aanbod</p>
+          <h2 className="t-h2 mt-3 text-balance hyphens-auto">Tweedehandswagens in de spotlight</h2>
         </Container>
 
         {n > 1 && (
@@ -784,17 +783,6 @@ function InfoKaart({ wagen, className }: { wagen: Wagen; className?: string }) {
             <img src={embleem.draai} alt="" width={36} height={36} loading="lazy" decoding="async" draggable={false} className="block size-full" />
           </picture>
         )}
-        {embleem?.soort === "3d" && (
-          // Citroën: draaiend 3D-embleem in chroom (web component, laadt het model pas wanneer het in beeld komt;
-          // zonder WebGL of bij "beperk beweging" een stilstaand beeld)
-          <span className="inline-flex size-9 shrink-0" aria-hidden="true">
-            <Script src={asset("/logo/emblemen/citroen/citroen.js")} strategy="lazyOnload" />
-            <cartist-citroen className="citroen-3d" style={{ width: "100%" }} />
-            {/* Gsm/tablet: het stilstaande embleem in plaats van het draaiende 3D-model */}
-            {/* eslint-disable-next-line @next/next/no-img-element -- klein, vast embleem */}
-            <img src={asset("/logo/emblemen/citroen/Citroen-poster.webp")} alt="" width={36} height={36} className="citroen-stil block size-full object-contain" draggable={false} />
-          </span>
-        )}
         <h3
           title={`${wagen.merk} ${wagen.uitvoering}`}
           className="min-w-0 truncate font-display text-[1.375rem] leading-tight font-[650] tracking-[-0.015em]"
@@ -822,7 +810,7 @@ function InfoKaart({ wagen, className }: { wagen: Wagen; className?: string }) {
 }
 
 /** Embleem van het merk naast de titel van de wagen (enkel waar we een logo van hebben) */
-function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string } | { soort: "3d" } | undefined {
+function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string } | undefined {
   const m = merk.toUpperCase();
   if (m === "BMW")
     return {
@@ -830,6 +818,5 @@ function merkEmbleem(merk: string): { soort: "svg"; draai: string; stil: string 
       draai: asset("/logo/emblemen/BMW-360.svg"),
       stil: asset("/logo/emblemen/BMW.svg"),
     };
-  if (m === "CITROËN" || m === "CITROEN") return { soort: "3d" };
   return undefined;
 }

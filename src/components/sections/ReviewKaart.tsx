@@ -16,7 +16,7 @@ export function Sterren({ aantal = 5, maat = 16, className }: { aantal?: number;
   const half = aantal - vol >= 0.5;
   const label = `${String(aantal).replace(".", ",")} op 5 sterren`;
   const stijl = { "--ster": `${maat}px`, "--vol": vol, "--half": half ? 1 : 0 } as React.CSSProperties;
-  return <span className={cn("sterren text-vermiljoen", className)} style={stijl} role="img" aria-label={label} />;
+  return <span className={cn("sterren", className)} style={stijl} role="img" aria-label={label} />;
 }
 
 /** De vier kleuren van het Cartist-logo, in de volgorde waarin ze afwisselen: lichtblauw, rood, zwart, donkerblauw */
