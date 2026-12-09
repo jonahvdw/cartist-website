@@ -3,13 +3,6 @@
  */
 import { TEKST_ONTBREEKT } from "@/lib/utils";
 
-export const overOnsCijfers = [
-  // "X +" staat zo in de copy: het aantal ontbreekt nog
-  { getal: `${TEKST_ONTBREEKT} +`, label: "klanten veilig op weg geholpen" },
-  { getal: `${TEKST_ONTBREEKT} +`, label: "wagens vonden een nieuwe trotse bestuurder" },
-  { getal: "4.9/5", label: "145 Google Reviews - en 98% tevreden" },
-];
-
 export const overOnsVerhaal = {
   titel: "Met (aan-)gedreven passie: van kinds af aan, tot de dag van vandaag.",
   alineas: [

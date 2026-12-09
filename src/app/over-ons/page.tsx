@@ -152,7 +152,7 @@ export default function OverOnsPagina() {
       </Sectie>
 
       {/* ——— Reviews (zoals op de homepagina), bovenaan zacht overlopend van wit naar donkerblauw ——— */}
-      {reviews.length > 0 && <ReviewSpotlight vanWit />}
+      {reviews.length > 0 && <ReviewSpotlight reviews={reviews} vanWit />}
 
       {/* ——— Contact: klembord-formulier ——— */}
       <ContactSectie

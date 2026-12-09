@@ -1,31 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bronNaam, type Review } from "@/data/reviews";
+import { bronNaam, type Review } from "@/data/review-basis";
 import { asset, cn } from "@/lib/utils";
-import { IconKruis, IconSter } from "@/components/ui/Icons";
+import { IconKruis } from "@/components/ui/Icons";
 import { Knop, KnopSecundair } from "@/components/ui/basis";
 
-/** Sterren in vermiljoen; een halve ster (bv. 4,5) is half gevuld op een gedimde ster */
-export function Sterren({ aantal = 5, className }: { aantal?: number; className?: string }) {
+/**
+ * Sterren in vermiljoen; een halve ster (bv. 4,5) is half gevuld op een gedimde ster. Eén element met een herhalend
+ * sterpatroon (CSS, zie .sterren in globals.css) in plaats van een SVG per ster: de homepagina toont tientallen
+ * reviews, dat scheelt honderden elementen. `maat` = hoogte van een ster in px (standaard 16, tussenruimte 2 px).
+ */
+export function Sterren({ aantal = 5, maat = 16, className }: { aantal?: number; maat?: number; className?: string }) {
   const vol = Math.floor(aantal);
   const half = aantal - vol >= 0.5;
   const label = `${String(aantal).replace(".", ",")} op 5 sterren`;
-  return (
-    <span className={cn("flex gap-0.5 text-vermiljoen", className)} role="img" aria-label={label}>
-      {Array.from({ length: vol }).map((_, i) => (
-        <IconSter key={i} />
-      ))}
-      {half && (
-        <span className="relative inline-flex">
-          <IconSter className="size-4 opacity-25" />
-          <span className="absolute inset-y-0 left-0 w-1/2 overflow-hidden">
-            <IconSter />
-          </span>
-        </span>
-      )}
-    </span>
-  );
+  const stijl = { "--ster": `${maat}px`, "--vol": vol, "--half": half ? 1 : 0 } as React.CSSProperties;
+  return <span className={cn("sterren text-vermiljoen", className)} style={stijl} role="img" aria-label={label} />;
 }
 
 /** De vier kleuren van het Cartist-logo, in de volgorde waarin ze afwisselen: lichtblauw, rood, zwart, donkerblauw */
@@ -142,7 +133,7 @@ export function ReviewKaart({
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2.5">
           <Initialen naam={review.naam} volgorde={volgorde} className={compact ? "size-6 text-[0.625rem]" : undefined} />
-          <Sterren aantal={review.sterren} className={compact ? "[&_svg]:size-3.5" : undefined} />
+          <Sterren aantal={review.sterren} maat={compact ? 14 : 16} />
         </span>
         <BronLogo bron={review.bron} className={compact ? "size-4" : undefined} />
       </div>

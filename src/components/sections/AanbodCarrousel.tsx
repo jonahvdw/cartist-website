@@ -46,7 +46,7 @@ const uitlopen = (t: number) => 1 - Math.pow(1 - t, 3);
  * draai van een wagen): anders toont een browser (of de service worker) die de oude al bewaard had, een mengeling van
  * oude en nieuwe standen.
  */
-const DRAAI_VERSIE = 7;
+const DRAAI_VERSIE = 8;
 const frameUrl = (slug: string, breedte: number, f: number) =>
   asset(`/images/wagens/${slug}/draai/${breedte}/${String(f).padStart(3, "0")}.webp?v=${DRAAI_VERSIE}`);
 

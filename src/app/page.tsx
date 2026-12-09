@@ -51,7 +51,7 @@ export default function HomePagina() {
       <OplossingScroll titel={homeOplossing.titel} tekst={homeOplossing.tekst} overgang={homeOplossing.overgang} />
 
       {/* ——— 4b. Reviews: premium, donkerblauw, Google of AutoScout24, rouleert als een Rubik's cube ——— */}
-      {reviews.length > 0 && <ReviewSpotlight />}
+      {reviews.length > 0 && <ReviewSpotlight reviews={reviews} />}
 
       {/* ——— 4c. USP-banner: loopband met de USP's en het draaiende beeldmerk ——— */}
       <UspBanner />

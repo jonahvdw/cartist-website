@@ -14,6 +14,7 @@ import { asset, formatKm, formatPrijs } from "@/lib/utils";
 import { Container, Knop, Sectie, Strepen } from "@/components/ui/basis";
 import { IconTelefoon, IconVinkje } from "@/components/ui/Icons";
 import { SectieKop } from "@/components/sections/Gedeeld";
+import { reviews } from "@/data/reviews";
 import { stagger } from "@/lib/motion";
 import { ContactSectie } from "@/components/sections/ContactSectie";
 import { FotoGalerij } from "@/components/wagens/FotoGalerij";
@@ -288,6 +289,7 @@ export default async function WagenPagina({
 
       {/* ——— Reviews, statement en USP-loopband (donkerblauw) ——— */}
       <WagenReviews
+        reviews={reviews}
         titel={wagenPagina.reviewsTitel}
         statement={wagenPagina.usps.ondertitel}
         ondertitel={wagenPagina.usps.titel}

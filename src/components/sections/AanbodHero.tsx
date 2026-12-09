@@ -126,14 +126,33 @@ export function AanbodHero({
     /* ——— Beelden: poster meteen, daarna de scherpe foto (klein of groot volgens schermgrootte) ——— */
     const zuinig = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const aanraak = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    /*
+     * Een beeld telt pas als "klaar" wanneer de browser het volledig uitgepakt heeft (decode(), buiten de hoofdtaak).
+     * Anders gebeurde het uitpakken van een foto van 2720 of 5440 px pas bij de eerste drawImage, midden in de zoom.
+     * De scherpe foto's (klein/groot) zijn pas "gereed" als ook hun verkleinde versies (computer) of fotolagen (gsm)
+     * klaar zijn; die worden in een aparte achtergrondtaak gemaakt (zie verkleindInWerker). Tot dan blijft de vorige
+     * foto staan.
+     */
+    const gedecodeerd = new WeakSet<HTMLImageElement>();
+    const gereed = new WeakSet<HTMLImageElement>();
     const laadBeeld = (naam: string) => {
       const img = new Image();
       img.decoding = "async";
-      img.onload = () => (aanbodKlaar && sec.classList.contains("is-klaar") ? tekenZoom(0) : plan(true));
+      img.onload = () => {
+        (img.decode ? img.decode() : Promise.resolve())
+          .catch(() => {})
+          .then(() => {
+            gedecodeerd.add(img);
+            if (naam === "klein" || naam === "groot") voorbereid(img);
+            else gereed.add(img);
+            hertekenen();
+          });
+      };
       img.src = naam.startsWith("data:") ? naam : asset(`${MAP}/${naam}.webp`);
       return img;
     };
-    const klaar = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth > 0;
+    const hertekenen = () => (aanbodKlaar && sec.classList.contains("is-klaar") ? tekenZoom(0) : plan(true));
+    const klaar = (img: HTMLImageElement | null) => !!img && gedecodeerd.has(img) && img.naturalWidth > 0;
     const poster = laadBeeld("poster");
     const patch = laadBeeld(aanbodBandPatch);
     const fotos: Partial<Record<"klein" | "groot", HTMLImageElement>> = {};
@@ -154,27 +173,30 @@ export function AanbodHero({
         l.fill(pad, "evenodd");
       }
     };
-    // Afmetingen van de opdruk (één keer gemeten op een kladvlak)
+    // Afmetingen van de opdruk (één keer gemeten op een kladvlak op halve schaal: 4× minder pixels te overlopen,
+    // dat liep anders tegelijk met de laadanimatie; de marge vangt de halve-pixel-onnauwkeurigheid op)
     const opdrukVak = (() => {
-      const B = 1600, H = 900;
+      const B = 1600, H = 900, S = 0.5;
+      const kb = B * S, kh = H * S;
       const k = document.createElement("canvas");
-      k.width = B;
-      k.height = H;
+      k.width = kb;
+      k.height = kh;
       const l = k.getContext("2d", { willReadFrequently: true })!;
+      l.scale(S, S);
       l.translate(B / 2, H / 2);
       tekenOpdruk(l);
-      const data = l.getImageData(0, 0, B, H).data;
-      let x0 = B, y0 = H, x1 = 0, y1 = 0;
-      for (let y = 0; y < H; y++)
-        for (let x = 0; x < B; x++)
-          if (data[(y * B + x) * 4 + 3]) {
+      const data = l.getImageData(0, 0, kb, kh).data;
+      let x0 = kb, y0 = kh, x1 = 0, y1 = 0;
+      for (let y = 0; y < kh; y++)
+        for (let x = 0; x < kb; x++)
+          if (data[(y * kb + x) * 4 + 3]) {
             if (x < x0) x0 = x;
             if (x > x1) x1 = x;
             if (y < y0) y0 = y;
             if (y > y1) y1 = y;
           }
       if (x1 < x0) return { x: -B / 2, y: -H / 2, b: B, h: H };
-      return { x: x0 - B / 2 - 4, y: y0 - H / 2 - 4, b: x1 - x0 + 9, h: y1 - y0 + 9 };
+      return { x: x0 / S - B / 2 - 6, y: y0 / S - H / 2 - 6, b: (x1 - x0) / S + 14, h: (y1 - y0) / S + 14 };
     })();
     let opdrukCache: { r: number; canvas: HTMLCanvasElement } | null = null;
     const opdrukBeeld = () => {
@@ -198,35 +220,107 @@ export function AanbodHero({
      * Voorheen werd bij elk beeld de volledige foto (2720 of 5440 px breed) met de hoogste kwaliteit verkleind.
      */
     const niveaus = new Map<HTMLImageElement, (ImageBitmap | HTMLImageElement)[]>();
-    const maakNiveaus = (img: HTMLImageElement) => {
-      if (niveaus.has(img) || !("createImageBitmap" in window)) return;
-      niveaus.set(img, [img]);
-      const W = img.naturalWidth, H = img.naturalHeight;
-      Promise.all(
-        [8, 4, 2].map((d) =>
-          createImageBitmap(img, { resizeWidth: Math.round(W / d), resizeHeight: Math.round(H / d), resizeQuality: "high" }).catch(() => null),
-        ),
-      ).then((lagen) => {
-        const ok = lagen.filter((l): l is ImageBitmap => !!l);
-        niveaus.set(img, [...ok, img]);
+
+    /*
+     * Verkleinen in een web worker: createImageBitmap vanaf een <img> gebeurt in Chrome op de hoofdtaak (gemeten:
+     * ± 240 ms blokkering voor de foto van 5440 px, tijdens de laadanimatie of midden in de zoom). In de worker:
+     * bestand ophalen (uit de cache), uitpakken en verkleinen, en de beelden doorgeven zonder kopie. Geen worker
+     * beschikbaar → null (dan de foto zelf).
+     */
+    let werker: Worker | null = null;
+    let werkerAdres = "";
+    const wachtend = new Map<number, (lagen: ImageBitmap[] | null) => void>();
+    let volgnummer = 0;
+    function verkleindInWerker(url: string, maten: [number, number][]): Promise<ImageBitmap[] | null> {
+      if (typeof Worker === "undefined" || !("createImageBitmap" in window)) return Promise.resolve(null);
+      try {
+        if (!werker) {
+          const code =
+            "onmessage=async(e)=>{const{id,url,maten}=e.data;try{const b=await(await fetch(url)).blob();const l=[];" +
+            "for(const[w,h]of maten)l.push(await createImageBitmap(b,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'}));" +
+            "postMessage({id,lagen:l},l)}catch(_){postMessage({id,lagen:null})}}";
+          werkerAdres = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+          werker = new Worker(werkerAdres);
+          werker.onmessage = (e: MessageEvent<{ id: number; lagen: ImageBitmap[] | null }>) => {
+            wachtend.get(e.data.id)?.(e.data.lagen);
+            wachtend.delete(e.data.id);
+          };
+          werker.onerror = () => {
+            wachtend.forEach((klaar) => klaar(null));
+            wachtend.clear();
+          };
+        }
+        const id = ++volgnummer;
+        return new Promise((klaar) => {
+          wachtend.set(id, klaar);
+          werker!.postMessage({ id, url, maten });
+        });
+      } catch {
+        return Promise.resolve(null);
+      }
+    }
+    /** Wachten op een rustig moment van de browser (of hoogstens 250 ms) */
+    const rustig = () =>
+      new Promise<void>((klaar) => {
+        const w = window as Window;
+        if (w.requestIdleCallback) w.requestIdleCallback(() => klaar(), { timeout: 250 });
+        else setTimeout(klaar, 16);
       });
-    };
+    /** Gsm: de foto op halve en volle grootte (voor de twee fotolagen), uit de worker */
+    const fotoBitmaps = new Map<HTMLImageElement, ImageBitmap[]>();
+
+    /**
+     * Klaarzetten zodra een scherpe foto uitgepakt is: op de computer de verkleinde versies (1/8, 1/4, 1/2), op gsm de
+     * fotolagen voor de grafische chip (anders werden die pas bij de eerste veeg gebouwd). Daarna "gereed".
+     */
+    function voorbereid(img: HTMLImageElement) {
+      const W = img.naturalWidth, H = img.naturalHeight;
+      // Computer: ook de volle grootte (1) uit de worker: een <img> van 5440 px tekenen liet Chrome ze op de hoofdtaak
+      // opnieuw uitpakken (± 100 ms), ook na decode()
+      const delen = gpu ? [2, 1] : [8, 4, 2, 1];
+      verkleindInWerker(img.src, delen.map((d) => [Math.round(W / d), Math.round(H / d)])).then(async (lagen) => {
+        if (lagen && gpu) fotoBitmaps.set(img, lagen);
+        else if (lagen) {
+          niveaus.set(img, lagen);
+          // Computer: elke versie één keer (1 pixel) tekenen, telkens in een rustig moment. De eerste keer dat een
+          // beeld op het canvas komt, gaat het volledig naar de grafische kaart (de foto van 5440 px: ± 66 MB); dat
+          // gebeurt zo vooraf, verspreid, en niet bij het eerste beeld van de zoom.
+          for (const l of lagen) {
+            await rustig();
+            c2d.drawImage(l, 0, 0, 1, 1, 0, 0, 1, 1);
+          }
+        }
+        gereed.add(img);
+        if (gpu && achtergrond() === img) {
+          // Lagen bouwen in een rustig moment (tekenen uit de bitmaps is licht: geen verkleinen meer)
+          const w = window as Window;
+          const doe = () => {
+            if (achtergrond() === img) bouwFoto(img, cw / ch < 1.766);
+            hertekenen();
+          };
+          if (w.requestIdleCallback) w.requestIdleCallback(doe, { timeout: 200 });
+          else setTimeout(doe, 0);
+        } else hertekenen();
+      });
+    }
     /** Kleinste versie die minstens zo breed is als wat getekend wordt */
     const niveauVoor = (img: HTMLImageElement, breedte: number) => {
       const lijst = niveaus.get(img);
-      if (!lijst) {
-        if (img.complete && img.naturalWidth) maakNiveaus(img);
-        return img;
-      }
-      return lijst.find((l) => l.width >= breedte * 0.95) ?? img;
+      // Geen versie breed genoeg: de grootste (de foto op volle grootte uit de worker), nooit de <img> zelf
+      return lijst?.find((l) => l.width >= breedte * 0.95) ?? lijst?.[lijst.length - 1] ?? img;
     };
 
-    /** Scherpste beeld dat al geladen is */
+    /**
+     * Scherpste beeld dat gereed is (uitgepakt, en verkleind/als lagen klaar). Pas als ook de patch klaar is: anders
+     * werden de fotolagen eerst zonder en meteen daarna met patch gebouwd, en versprong de opdruk op de voorruit.
+     * Tot dan blijft de vaste posterfoto in de HTML zichtbaar.
+     */
     function achtergrond() {
+      if (!klaar(patch)) return null;
       const f = fotos[soort];
-      if (klaar(f ?? null)) return f!;
-      if (soort === "groot" && klaar(fotos.klein ?? null)) return fotos.klein!;
-      return klaar(poster) ? poster : null;
+      if (f && gereed.has(f)) return f;
+      if (soort === "groot" && fotos.klein && gereed.has(fotos.klein)) return fotos.klein;
+      return gereed.has(poster) ? poster : null;
     }
 
     /* ——— Canvas op schermgrootte (max. ±8,4 megapixel) ——— */
@@ -291,7 +385,9 @@ export function AanbodHero({
         const c = l.getContext("2d")!;
         const f = l.width / 5440;
         c.imageSmoothingQuality = "high";
-        c.drawImage(bron, 0, 0, l.width, l.height);
+        // Uit de worker-bitmap van precies deze grootte (geen verkleinen op de hoofdtaak); anders de foto zelf
+        const bm = fotoBitmaps.get(bron)?.find((b) => b.width === l.width);
+        c.drawImage(bm ?? bron, 0, 0, l.width, l.height);
         c.scale(f, f);
         if (gepatcht) c.drawImage(patch, 2370, 1031, 700, 170);
         if (vervaag) {
@@ -306,6 +402,10 @@ export function AanbodHero({
       if (zwart) gpu!.appendChild(zwart);
       opdrukLagen.forEach((o) => gpu!.appendChild(o));
       fotoLagen = { bron, patch: gepatcht, vervaag, lagen };
+      // De bitmaps staan nu in de lagen: geheugen vrijgeven (bij een nieuwe opbouw, bv. draaien van het scherm,
+      // dient de foto zelf)
+      fotoBitmaps.get(bron)?.forEach((b) => b.close());
+      fotoBitmaps.delete(bron);
       return lagen;
     }
     function tekenGpu(t: number) {
@@ -795,6 +895,10 @@ export function AanbodHero({
       cancelAnimationFrame(lus);
       laatLos();
       gpu?.remove();
+      werker?.terminate();
+      if (werkerAdres) URL.revokeObjectURL(werkerAdres);
+      niveaus.forEach((l) => l.forEach((b) => b instanceof ImageBitmap && b.close()));
+      fotoBitmaps.forEach((l) => l.forEach((b) => b.close()));
       canvas.style.visibility = "";
       Object.assign(plakEl.style, { position: "", top: "", left: "", right: "", zIndex: "" });
     };

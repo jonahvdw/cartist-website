@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType } from "react";
 import { cn } from "@/lib/utils";
-import { autoscoutScore, googleScore, reviews } from "@/data/reviews";
+import { autoscoutScore, googleScore, type Review } from "@/data/review-basis";
 import { Container, Strepen } from "@/components/ui/basis";
 import { BronLogo, ReviewKaart, Sterren } from "@/components/sections/ReviewKaart";
 import { IconAttest, IconGlans, IconSchild, IconSleutel, IconWeg } from "@/components/ui/Icons";
@@ -12,7 +12,6 @@ const ICONEN: ComponentType<{ className?: string }>[] = [IconSleutel, IconAttest
 
 /** Eerst reviews over een aankoop, dan de algemene, dan die over onderhoud */
 const VOLGORDE = { aankoop: 0, algemeen: 1, onderhoud: 2 } as const;
-const gesorteerd = [...reviews].sort((a, b) => VOLGORDE[a.onderwerp] - VOLGORDE[b.onderwerp]);
 
 const PER_KEER = 8;
 
@@ -23,11 +22,13 @@ const PER_KEER = 8;
  * - statement met een loopband van de USP-kaarten (zoals in de aanbod-hero).
  */
 export function WagenReviews({
+  reviews,
   titel,
   statement,
   ondertitel,
   usps,
 }: {
+  reviews: Review[];
   titel: string;
   statement: string;
   ondertitel: string;
@@ -36,6 +37,7 @@ export function WagenReviews({
   const [aantal, setAantal] = useState(PER_KEER);
   // Gsm: eerst maar 3 reviews (anders een erg lange lijst); na "Meer laden" alles wat geladen is
   const [uitgebreid, setUitgebreid] = useState(false);
+  const gesorteerd = [...reviews].sort((a, b) => VOLGORDE[a.onderwerp] - VOLGORDE[b.onderwerp]);
   if (gesorteerd.length === 0) return null;
   const getoond = gesorteerd.slice(0, aantal);
 
@@ -69,13 +71,13 @@ export function WagenReviews({
           <p className="flex items-center gap-2.5">
             <BronLogo bron="google" className="size-6" />
             <span className="font-[650]">{googleScore.score.replace(".", ",")}</span>
-            <Sterren aantal={5} className="[&_svg]:size-4" />
+            <Sterren aantal={5} />
             <span className="t-klein text-tekst-2">({googleScore.aantal})</span>
           </p>
           <p className="flex items-center gap-2.5">
             <BronLogo bron="autoscout" className="size-6" />
             <span className="font-[650]">{autoscoutScore.score.replace(".", ",")}</span>
-            <Sterren aantal={5} className="[&_svg]:size-4" />
+            <Sterren aantal={5} />
             <span className="t-klein text-tekst-2">AutoScout24</span>
           </p>
           <p className="t-klein ml-auto hidden font-[650] text-tekst-2 md:block">{googleScore.tevreden} tevreden klanten</p>

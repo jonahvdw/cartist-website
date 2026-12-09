@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { autoscoutScore, bronNaam, googleScore, reviews, type Review } from "@/data/reviews";
+import { autoscoutScore, bronNaam, googleScore, type Review } from "@/data/review-basis";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/ui/basis";
 import { IconPijl, IconPijlLinks } from "@/components/ui/Icons";
@@ -36,18 +36,25 @@ const RIJ_STAP = 10;
 type Bron = Review["bron"];
 type Richting = "volgende" | "vorige";
 
-const perBron = (bron: Bron) => reviews.filter((r) => r.bron === bron);
-const scoreVan = (b: Bron) =>
+const scoreVan = (b: Bron, aantal: number) =>
   b === "google"
     ? `${googleScore.score.replace(".", ",")} · ${googleScore.aantal} reviews`
-    : `${autoscoutScore.score.replace(".", ",")} · ${perBron(b).length} reviews`;
+    : `${autoscoutScore.score.replace(".", ",")} · ${aantal} reviews`;
 const rustig = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function ReviewSpotlight({
+  reviews,
   titel = "Wat onze klanten zeggen",
   label = "Reviews",
   vanWit = false,
-}: { titel?: string; label?: string; /** Bovenaan zacht overlopen van de witte sectie erboven */ vanWit?: boolean } = {}) {
+}: {
+  reviews: Review[];
+  titel?: string;
+  label?: string;
+  /** Bovenaan zacht overlopen van de witte sectie erboven */
+  vanWit?: boolean;
+}) {
+  const perBron = (b: Bron) => reviews.filter((r) => r.bron === b);
   const [bron, zetBron] = useState<Bron>("google");
   const lijst = perBron(bron);
   // Volgorde als lijst met indexen: [uitgelicht, rij…]
@@ -460,7 +467,7 @@ export function ReviewSpotlight({
                   </span>
                   <span>
                     <span className="block text-sm leading-4 font-[650]">{bronNaam[b]}</span>
-                    <span className={cn("block text-xs leading-4", actief ? "text-tekst-2" : "text-white/60")}>{scoreVan(b)}</span>
+                    <span className={cn("block text-xs leading-4", actief ? "text-tekst-2" : "text-white/60")}>{scoreVan(b, perBron(b).length)}</span>
                   </span>
                 </button>
               );
@@ -512,7 +519,7 @@ export function ReviewSpotlight({
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <Initialen naam={r.naam} volgorde={i} className="size-6 text-[0.625rem]" />
-                    <Sterren aantal={r.sterren} className="[&_svg]:size-3" />
+                    <Sterren aantal={r.sterren} maat={12} />
                   </span>
                   <span className="inline-flex size-6 items-center justify-center rounded-full bg-white">
                     <BronLogo bron={r.bron} className="size-4" />

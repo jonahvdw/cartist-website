@@ -150,7 +150,3 @@ export const homeFaq: FaqItem[] = [
   },
 ];
 
-export const afsluiter = {
-  tekst: "Heb je nog vragen of wens je een afspraak in te plannen?",
-  knop: { label: "Neem contact met ons op!", href: "/contact/" },
-};

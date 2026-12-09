@@ -13,12 +13,13 @@
  * Noodstop: vervang dit bestand door een versie die enkel `self.registration.unregister()` doet.
  * Logica gewijzigd? Verhoog VERSIE: oude caches worden dan opgeruimd.
  */
-const VERSIE = "v3"; // v3: nieuwe draaibeelden van de BMW 330e (zelfde bestandsnamen)
+const VERSIE = "v4"; // v4: lichter gecomprimeerde beelden (zelfde bestandsnamen)
 const STATISCH = `cartist-statisch-${VERSIE}`;
 const BEELDEN = `cartist-beelden-${VERSIE}`;
 const PAGINAS = `cartist-paginas-${VERSIE}`;
 const MAX_BEELDEN = 1200;
 const MAX_PAGINAS = 60;
+const MAX_STATISCH = 400; // oude scripts van vorige versies van de site niet eeuwig bewaren
 const NAKIJKEN = 6 * 60 * 60 * 1000; // beelden hoogstens om de 6 uur opnieuw nakijken
 const basis = new URL(self.registration.scope).pathname; // bv. "/" of "/cartist-website/"
 
@@ -60,7 +61,7 @@ self.addEventListener("fetch", (e) => {
         const bewaard = await cache.match(v);
         if (bewaard) return bewaard;
         const res = await fetch(v);
-        if (bewaarbaar(res)) cache.put(v, res.clone());
+        if (bewaarbaar(res)) cache.put(v, res.clone()).then(() => snoei(STATISCH, MAX_STATISCH));
         return res;
       }),
     );

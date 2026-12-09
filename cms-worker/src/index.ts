@@ -495,6 +495,15 @@ async function verwijder(env: Env, slug: string, email: string) {
   return { ok: true, naam };
 }
 
+/** Slug uit de link; een kapotte codering (bv. "%E0") is een ongeldige aanvraag, geen serverfout */
+function leesSlug(deel: string) {
+  try {
+    return decodeURIComponent(deel);
+  } catch {
+    throw new Fout(400, "Ongeldige wagen.");
+  }
+}
+
 // ——— Router ———
 
 export default {
@@ -527,8 +536,10 @@ export default {
       if (verzoek.method === "GET" && pathname === "/wagens") return antwoord({ wagens: await leesWagens(env) }, 200, origin);
       if (verzoek.method === "POST" && pathname === "/wagens") return antwoord(await voegToe(env, verzoek, email), 201, origin);
       const m = pathname.match(/^\/wagens\/([^/]+)$/);
-      if (verzoek.method === "DELETE" && m) return antwoord(await verwijder(env, decodeURIComponent(m[1]), email), 200, origin);
-      if (verzoek.method === "PUT" && m) return antwoord(await bewerk(env, decodeURIComponent(m[1]), verzoek, email), 200, origin);
+      // Slug enkel uit [a-z0-9-] (zie verwijder/bewerk); een kapotte codering is gewoon een ongeldige aanvraag
+      const slug = m ? leesSlug(m[1]) : "";
+      if (verzoek.method === "DELETE" && m) return antwoord(await verwijder(env, slug, email), 200, origin);
+      if (verzoek.method === "PUT" && m) return antwoord(await bewerk(env, slug, verzoek, email), 200, origin);
       return antwoord({ fout: "Niet gevonden." }, 404, origin);
     } catch (e) {
       if (e instanceof Fout) return antwoord({ fout: e.message }, e.status, origin);

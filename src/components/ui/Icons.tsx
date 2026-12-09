@@ -32,14 +32,6 @@ export function IconPijlLinks({ className = "size-4" }: IconProps) {
   );
 }
 
-export function IconPlus({ className = "size-5" }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export function IconSter({ className = "size-4" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">

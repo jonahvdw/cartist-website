@@ -151,6 +151,16 @@ main:not(:has(> .vlak-donker:first-child)) {
 body {
   background: #fff;
   color: #000;
+}
+/*
+ * Begint de pagina donker (hero onder de transparante header), dan ook de achtergrond van het venster zwart. Anders
+ * verschijnt wit bovenaan: bij het voorbij de bovenrand trekken op gsm, en in Safari (iOS) dat de balk bovenaan
+ * inkleurt volgens de pagina-achtergrond. De body blijft wit voor de inhoud zelf; de footer is ook donker.
+ */
+html:has(main > .vlak-donker:first-child) {
+  background: #000;
+}
+body {
   font-family: var(--font-sans);
   font-optical-sizing: none;
   font-variation-settings: "opsz" 16;
@@ -703,33 +713,6 @@ a.formulier-contact:hover {
   border-radius: 999px;
   background: #fff;
   color: var(--color-kobalt);
-}
-
-/* ——— FOTOHERO (andere pagina's): zelfde leesbaarheid als de homepagina ——— */
-.foto-hero-waas {
-  background:
-    linear-gradient(0deg, rgb(0 0 0 / 0.65) 0%, transparent 45%),
-    linear-gradient(90deg, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0.45) 45%, rgb(0 0 0 / 0.1) 100%);
-}
-@media (max-width: 63.99rem) {
-  .foto-hero-waas {
-    background: linear-gradient(0deg, rgb(0 0 0 / 0.75) 0%, rgb(0 0 0 / 0.5) 60%, rgb(0 0 0 / 0.35) 100%);
-  }
-}
-/* Donkerblauwe kaart (afsluitende oproep, "niet gevonden", …) */
-.afsluiter {
-  background:
-    radial-gradient(ellipse 70% 120% at 0% 0%, rgb(50 79 155 / 0.6), transparent 70%),
-    linear-gradient(145deg, #13214a, #0a1430);
-  box-shadow: 0 40px 70px -45px rgb(10 20 48 / 0.7);
-}
-/* Glazen kaart op een donkere achtergrond (kwaliteitslabel, cijfers) */
-.glas-kaart {
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 1rem;
-  background: rgb(255 255 255 / 0.08);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 /* ——— FAQ: accordeon in premium kaarten (zie Faq.tsx) ——— */
@@ -2786,22 +2769,6 @@ main > .juridisch-kop.vlak-donker:first-child { padding-top: 0; }
   height: 2.25rem;
   margin-bottom: 1.5rem;
 }
-/* Adres en btw-nummer naast de kaartjes: gewone tekst met een klein icoon, label in dezelfde stijl als de kaartjes */
-.footer-adres {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-.footer-adres-icoon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 1rem;
-  height: 1rem;
-  color: rgb(255 255 255 / 0.6);
-}
-
 /* Over ons: onderaan kleurt de hero geleidelijk wit, naar "Ons verhaal" toe. De inhoud (wagen, strepen, cijfers)
    blijft op het eerste scherm; daaronder loopt de hero nog --vervaag verder, en daar neemt het wit over
    (de studiovloer en de rollende banden lopen erin weg). Zacht in en uit verlopen, geen vlak grijs midden. */
@@ -3034,4 +3001,33 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (hover: none), (pointer: coarse) {
   .citroen-3d { display: none !important; }
   .citroen-stil { display: block; }
+}
+
+/* ——— Sterren (zie Sterren in ReviewKaart.tsx): één element, ster als herhalend masker ———
+   Breedte = aantal × (ster + 2 px) − 2 px. ::after = de volle sterren (+ een halve), ::before = de gedimde ster
+   onder een halve. */
+.sterren {
+  --ster-vorm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' preserveAspectRatio='xMinYMid meet'%3E%3Cpath d='M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8L12 2.5z'/%3E%3C/svg%3E");
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: calc((var(--vol) + var(--half)) * (var(--ster) + 2px) - 2px);
+  height: var(--ster);
+  vertical-align: middle;
+}
+.sterren::before,
+.sterren::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: currentColor;
+  -webkit-mask: var(--ster-vorm) 0 50% / calc(var(--ster) + 2px) var(--ster) repeat-x;
+  mask: var(--ster-vorm) 0 50% / calc(var(--ster) + 2px) var(--ster) repeat-x;
+}
+.sterren::before {
+  width: 100%;
+  opacity: calc(var(--half) * 0.25);
+}
+.sterren::after {
+  width: calc(var(--vol) * (var(--ster) + 2px) + var(--half) * var(--ster) / 2);
 }

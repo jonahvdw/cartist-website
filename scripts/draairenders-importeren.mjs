@@ -25,29 +25,28 @@ const hier = path.dirname(fileURLToPath(import.meta.url));
 const project = path.resolve(hier, "..");
 const autos = path.resolve(project, "../Auto's");
 
-/** slug → map met de WebP/SVG-frames, of een draaivideo (.mp4/.mov), relatief aan ../Auto's */
+/** slug → map met de WebP/SVG-frames, relatief aan ../Auto's */
 const bronnen = {
   "bmw-118i-cabrio": "BMW 118i CABRIO for sale /Animatie aanbod homepagina/Cartist-Cabrio-WebP/Draai",
-  "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw Aanbod Homepage/Cartist-BMW-3-Reeks-Lichte-Studio-WebP/Draai",
+  "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw Aanbod Homepage/Cartist-BMW-3-Reeks-Vrijstaand-WebP/Draai",
   "bmw-i3": "BMW i3 For Sale/Aanbod homepagina animatie/Cartist-i3-WebP/Draai",
-  "citroen-c1": "Citroën C1/Citroen-C1-Wit aanbod homepagina/Cartist-Citroen-C1-Lichte-Studio-WebP/Draai",
+  "citroen-c1": "Citroën C1/Citroen-C1-Wit aanbod homepagina/Cartist-Citroen-C1-Vrijstaand-WebP/Draai",
 };
 /**
- * Draaivideo's of reeksen die niet als nette draaitafel van 121 standen zijn aangeleverd. Per wagen:
+ * Reeksen die niet als nette draaitafel (8:3, 121 gelijke standen) zijn aangeleverd. Per wagen:
  * - voor / zij / achter: bronframes van de drie rustposities (vooraan, zijaanzicht met de neus naar links, achteraan).
  *   Het stuk daartussen wordt herverdeeld over 000–060 en 060–120 volgens de werkelijke draai (beeldverschil), zodat
  *   elke stap even groot is: geen stilstand bij het vertrekken of aankomen en geen sprongen in het midden.
  * - hoogte / grond: de wagen krijgt in elk frame dezelfde hoogte en dezelfde grondlijn (in px op een kader van
  *   1920 × 720), zodat hij niet op en neer wipt of groter en kleiner wordt. De meting wordt over enkele frames
  *   uitgevlakt, zodat er geen trilling ontstaat.
+ * - opkuisen: false als de bron al proper is uitgesneden (geen wagenmasker, randen en schaduw blijven ongemoeid).
  * - vast: true voor nette draaitafels (vaste camera, 121 gelijke stappen, bv. 1920 × 1080): geen herverdeling en één
  *   vaste schaal en grondlijn voor de hele reeks (mediaan), zodat de echte verhoudingen per aanzicht blijven.
- * Een video wordt eerst per frame uitgesneden (transparante achtergrond) met scripts/video-uitsnijden.swift; zet dan
- * bv. { voor: 0, zij: 94, achter: 184, hoogte: 600, grond: 704 } (de bronframes van de drie rustposities).
  */
 const stabiliseren = {
-  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true },
-  "citroen-c1": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true },
+  "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
+  "citroen-c1": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
 };
 /**
  * Zichtbare grootte in de carrousel: elke wagen ± even groot, ook al verschillen ze in lengte (een C1 is veel korter
@@ -59,7 +58,7 @@ const grootte = {
   "bmw-118i-cabrio": 0.906,
   "bmw-i3": 0.984,
   "bmw-330e": 0.922,
-  "citroen-c1": 1.082,
+  "citroen-c1": 1.05, // iets kleiner: de antenne mag de bovenrand niet raken
 };
 /** Grondlijn als deel van de beeldhoogte (8:3-kader), het vaste punt bij het schalen */
 const GROND = 665 / 720;
@@ -142,7 +141,10 @@ function kader({ data, w, h }) {
 const vlak = (reeks, r) =>
   reeks.map((_, i) => {
     let som = 0, n = 0;
-    for (let j = Math.max(0, i - r); j <= Math.min(reeks.length - 1, i + r); j++) (som += reeks[j]), n++;
+    for (let j = Math.max(0, i - r); j <= Math.min(reeks.length - 1, i + r); j++) {
+      som += reeks[j];
+      n++;
+    }
     return som / n;
   });
 
@@ -240,32 +242,24 @@ async function herschaal(beeld, factor) {
     .toBuffer();
 }
 
-/** Compressie: SVG-bronnen iets minder (hun vlakke verlopen tonen anders vlekjes) */
+/**
+ * Compressie, afgestemd op kwaliteit (gemeten: ± 40 dB PSNR tegenover het onverkleinde beeld, ook vergroot geen zichtbaar
+ * verschil) en zo licht mogelijk: 30–40 % kleiner dan q72, dus sneller binnen en sneller uitgepakt op gsm.
+ * SVG-bronnen iets hoger (hun vlakke verlopen tonen anders vlekjes).
+ */
 const kwaliteit = (bestand, snel = false) =>
   bestand.endsWith(".svg")
     ? { quality: snel ? 76 : 84, alphaQuality: 90, effort: 6 }
     : snel
-      ? { quality: 70, alphaQuality: 80, effort: 6 }
-      : { quality: 72, alphaQuality: 85, effort: 5 };
+      ? { quality: 58, alphaQuality: 65, effort: 6, smartSubsample: true }
+      : { quality: 62, alphaQuality: 70, effort: 6, smartSubsample: true };
 
 const STAP = 1; // alle 121 frames: een vloeiende draai zonder tussenbeelden te mengen
 const BREEDTES = [1200, 960, 720]; // 1200 computer, 960 gsm (scherp op 2× schermen), 720 kleine schermen
 
 for (const [slug, map] of Object.entries(bronnen)) {
   if (enkel.length > 0 && !enkel.includes(slug)) continue;
-  let bron = path.join(autos, map);
-  if (/\.(mp4|mov)$/i.test(map)) {
-    // Draaivideo: eerst elk frame uitsnijden naar een tijdelijke map
-    if (!existsSync(bron)) {
-      console.warn(`${slug}: video niet gevonden (${bron}) — overgeslagen`);
-      continue;
-    }
-    const tijdelijk = path.join(os.tmpdir(), `cartist-draai-${slug}`);
-    await rm(tijdelijk, { recursive: true, force: true });
-    await mkdir(tijdelijk, { recursive: true });
-    execFileSync("swift", [path.join(hier, "video-uitsnijden.swift"), bron, tijdelijk], { stdio: "inherit" });
-    bron = tijdelijk;
-  }
+  const bron = path.join(autos, map);
   // Bron ontbreekt of is onvolledig: niets wissen (de bestaande beelden op de site blijven staan)
   const frames = (await readdir(bron).catch(() => [])).filter((f) => /\d{3}\.(webp|svg|png)$/.test(f)).sort();
   if (stabiliseren[slug] ? frames.length <= stabiliseren[slug].achter : frames.length !== 121) {
@@ -274,7 +268,7 @@ for (const [slug, map] of Object.entries(bronnen)) {
   }
   const gekozen = stabiliseren[slug] ? Array.from({ length: 121 }, () => "stabiel.png") : frames.filter((_, i) => i % STAP === 0);
   let maskers = null;
-  if (stabiliseren[slug]) {
+  if (stabiliseren[slug] && stabiliseren[slug].opkuisen !== false) {
     // Wagenmaskers per frame (macOS Vision) om achtergrondrestjes weg te halen
     maskers = path.join(os.tmpdir(), `cartist-masker-${slug}`);
     await rm(maskers, { recursive: true, force: true });

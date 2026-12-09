@@ -25,7 +25,7 @@ export function GarageReviews({ titel = "Wat onze klanten zeggen" }: { titel?: s
             <BronLogo bron="google" className="size-4" />
           </span>
           <span className="font-[650]">{googleScore.score.replace(".", ",")}</span>
-          <Sterren aantal={5} className="[&_svg]:size-3.5" />
+          <Sterren aantal={5} maat={14} />
           <span className="text-white/70">· {googleScore.aantal} Google Reviews</span>
         </p>
       </Container>

@@ -1,8 +1,3 @@
-/** (Niet meer gebruikt om de intro over te slaan: die speelt bij elke lading.) */
-export const INTRO_SLEUTEL = "cartist-intro-gezien";
-/** Idem voor de inkomende beweging van de hero op de homepagina. */
-export const HERO_SLEUTEL = "cartist-hero-gezien";
-
 /**
  * Draait vóór de eerste weergave: bepaalt of de intro en de inkomende beweging van de hero spelen.
  * De intro (laadscherm) speelt bij elke volledige (her)lading van een pagina; navigeren binnen de site laadt de
