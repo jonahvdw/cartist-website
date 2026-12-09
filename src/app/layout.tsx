@@ -10,6 +10,7 @@ import { HeroVoorladen } from "@/components/layout/HeroVoorladen";
 import { LusPauze } from "@/components/layout/LusPauze";
 import { CookieMelding } from "@/components/layout/CookieMelding";
 import { ServiceWorker } from "@/components/layout/ServiceWorker";
+import { PubliekeSite } from "@/components/layout/PubliekeSite";
 import { archivo, dmSans } from "./fonts";
 import { IS_LIVE, SITE_URL } from "@/lib/site";
 import { contentSecurityPolicy } from "@/lib/beveiliging";
@@ -51,25 +52,29 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="t-body flex min-h-dvh flex-col">
         {/* Bepaalt vóór de eerste weergave of de intro speelt */}
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
-        <Intro />
-        <a
-          href="#inhoud"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-white focus:px-4 focus:py-2"
-        >
-          Naar de inhoud
-        </a>
-        <Header />
+        <PubliekeSite>
+          <Intro />
+          <a
+            href="#inhoud"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-white focus:px-4 focus:py-2"
+          >
+            Naar de inhoud
+          </a>
+          <Header />
+        </PubliekeSite>
         <main id="inhoud" className="flex-1">
           {children}
         </main>
-        <Footer />
-        <RevealWaarnemer />
-        <BeeldWaarnemer />
-        <LusPauze />
-        <NaarBoven />
-        <CookieMelding />
+        <PubliekeSite>
+          <Footer />
+          <RevealWaarnemer />
+          <BeeldWaarnemer />
+          <LusPauze />
+          <NaarBoven />
+          <CookieMelding />
+          <HeroVoorladen />
+        </PubliekeSite>
         <ServiceWorker />
-        <HeroVoorladen />
       </body>
     </html>
   );

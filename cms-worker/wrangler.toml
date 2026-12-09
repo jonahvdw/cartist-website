@@ -11,6 +11,10 @@ BRANCH = "main"
 # De testsite (GitHub Pages) en het latere eigen domein
 ALLOWED_ORIGINS = "https://jonahvdw.github.io,https://www.cartist.be,https://cartist.be"
 
+# Workers AI: beeldherkenning om de foto's van een wagen in de juiste volgorde te zetten (POST /fotos/herken)
+[ai]
+binding = "AI"
+
 # Inlogpogingen (aanmaken met: npx wrangler kv namespace create POGINGEN, en het id hier invullen)
 [[kv_namespaces]]
 binding = "POGINGEN"

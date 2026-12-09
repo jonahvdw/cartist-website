@@ -144,7 +144,7 @@ html {
 main > .vlak-donker:first-child {
   padding-top: 5rem;
 }
-main:not(:has(> .vlak-donker:first-child)) {
+main:not(:has(> .vlak-donker:first-child, > .cms)) {
   padding-top: 5rem;
 }
 

@@ -7,7 +7,9 @@
  *  - POST   /wagens           nieuwe wagen + foto's → één commit
  *  - PUT    /wagens/:slug     bestaande wagen bewerken (gegevens + foto's) → één commit
  *  - DELETE /wagens/:slug     wagen + zijn foto's verwijderen → één commit
- * Na elke commit bouwt en publiceert GitHub Actions de site opnieuw (± 3-5 minuten).
+ *  - POST   /fotos/herken     kleine versies van foto's → per foto wat erop staat (Workers AI), voor de volgorde
+ * Na elke commit bouwt en publiceert GitHub Actions de site opnieuw (± 1-2 minuten). Elk antwoord bevat de commit
+ * (sha) en de repository, zodat /beheer/ de publicatie kan volgen (openbare GitHub-API).
  *
  * Beveiliging
  *  - Wachtwoorden staan nergens leesbaar: enkel PBKDF2-SHA256-hashes (100.000 rondes, eigen salt) in het geheim GEBRUIKERS.
@@ -22,6 +24,8 @@
 
 export interface Env {
   POGINGEN: KVNamespace;
+  /** Workers AI (beeldherkenning voor de volgorde van de foto's) */
+  AI?: Ai;
   GITHUB_TOKEN: string;
   JWT_SECRET: string;
   /** JSON: [{ "email": "...", "naam": "Steven", "hash": "pbkdf2$100000$<salt>$<hash>" }] */
@@ -401,14 +405,14 @@ async function voegToe(env: Env, verzoek: Request, email: string) {
   const fotos = leesFotos(body.fotos, null) as NieuweFoto[];
   wagen.fotos = fotos.map((f, i) => ({ src: `/${fotoPad(slug, i, f.ext).replace(/^public\//, "")}`, alt: `${naam}, foto ${i + 1} van ${fotos.length}` }));
 
-  await commit(env, `CMS: wagen toegevoegd — ${naam} (door ${email})`, async (wagens) => {
+  const sha = await commit(env, `CMS: wagen toegevoegd — ${naam} (door ${email})`, async (wagens) => {
     if (wagens.some((w) => w.slug === slug)) throw new Fout(409, `Er staat al een wagen met de link /aanbod/${slug}/.`);
     return [
       { pad: DATA_PAD, inhoud: { tekst: JSON.stringify([...wagens, wagen], null, 2) + "\n" } },
       ...fotos.map((f, i) => ({ pad: fotoPad(slug, i, f.ext), inhoud: { base64: naarB64(f.bytes) } })),
     ];
   });
-  return { ok: true, slug };
+  return { ok: true, slug, sha, repo: env.REPO };
 }
 
 /**
@@ -425,7 +429,7 @@ async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
   const fotos = leesFotos(body.fotos, slug);
   const naam = `${nieuw.merk} ${nieuw.uitvoering}`;
 
-  await commit(env, `CMS: wagen bewerkt — ${naam} (door ${email})`, async (wagens) => {
+  const sha = await commit(env, `CMS: wagen bewerkt — ${naam} (door ${email})`, async (wagens) => {
     const index = wagens.findIndex((w) => w.slug === slug);
     if (index < 0) throw new Fout(404, "Deze wagen bestaat niet (meer).");
     const oud = wagens[index];
@@ -474,13 +478,13 @@ async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
     alle[index] = netjes;
     return [{ pad: DATA_PAD, inhoud: { tekst: JSON.stringify(alle, null, 2) + "\n" } }, ...wijzigingen];
   });
-  return { ok: true, slug };
+  return { ok: true, slug, sha, repo: env.REPO };
 }
 
 async function verwijder(env: Env, slug: string, email: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new Fout(400, "Ongeldige wagen.");
   let naam = slug;
-  await commit(env, `CMS: wagen verwijderd — ${slug} (door ${email})`, async (wagens) => {
+  const sha = await commit(env, `CMS: wagen verwijderd — ${slug} (door ${email})`, async (wagens) => {
     const wagen = wagens.find((w) => w.slug === slug);
     if (!wagen) throw new Fout(404, "Deze wagen bestaat niet (meer).");
     naam = `${wagen.merk} ${wagen.uitvoering}`;
@@ -493,7 +497,7 @@ async function verwijder(env: Env, slug: string, email: string) {
       ...bestanden.map((b) => ({ pad: b.path, verwijder: true as const })),
     ];
   });
-  return { ok: true, naam };
+  return { ok: true, naam, sha, repo: env.REPO };
 }
 
 /** Slug uit de link; een kapotte codering (bv. "%E0") is een ongeldige aanvraag, geen serverfout */
@@ -503,6 +507,66 @@ function leesSlug(deel: string) {
   } catch {
     throw new Fout(400, "Ongeldige wagen.");
   }
+}
+
+// ——— Foto's herkennen (volgorde in de galerij) ———
+
+/** Soorten foto's; het beheer zet ze in deze volgorde (de galerij toont de eerste vier) */
+const SOORTEN = ["voor_schuin", "stuur", "achter_schuin", "detail", "zijkant", "voorkant", "achterkant", "interieur", "koffer", "motor", "andere"] as const;
+const HERKEN_VRAAG = `You classify photos of a used car for a car dealer website. Look carefully and answer with exactly ONE of these labels and nothing else:
+voor_schuin = the WHOLE car from the outside, front three-quarter view: the front AND one side are clearly visible, the car is turned about 30-60 degrees
+zijkant = the WHOLE car from the outside, side view: the side fills the picture, the front or rear is barely visible
+achter_schuin = the WHOLE car from the outside, rear three-quarter view: the rear AND one side are clearly visible
+voorkant = the WHOLE car from the outside, straight front view
+achterkant = the WHOLE car from the outside, straight rear view
+stuur = a WIDE view of the cockpit from the door or the back seat: steering wheel, dashboard AND front seats visible
+interieur = other interior views (rear seats, door panels, headliner, seats only)
+koffer = the trunk / boot
+motor = the engine bay
+detail = a CLOSE-UP of one part: instrument cluster / speedometer, screen, buttons, gear lever, wheel rim, tyre, badge, headlight, taillight, key
+andere = anything else`;
+
+async function herkenFoto(env: Env, data: string): Promise<string> {
+  try {
+    const uit = (await env.AI!.run("@cf/meta/llama-4-scout-17b-16e-instruct", {
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: HERKEN_VRAAG },
+            { type: "image_url", image_url: { url: data } },
+          ],
+        },
+      ],
+      max_tokens: 8,
+      temperature: 0,
+    })) as { response?: string };
+    const tekst = String(uit.response ?? "").toLowerCase();
+    return SOORTEN.find((s) => tekst.includes(s)) ?? "andere";
+  } catch {
+    return "andere";
+  }
+}
+
+async function herkenFotos(env: Env, verzoek: Request) {
+  if (!env.AI) throw new Fout(501, "Beeldherkenning is niet ingesteld.");
+  const body = (await verzoek.json().catch(() => null)) as { fotos?: unknown } | null;
+  const fotos = body?.fotos;
+  if (!Array.isArray(fotos) || fotos.length === 0 || fotos.length > MAX_FOTOS) throw new Fout(400, "Ongeldige aanvraag.");
+  for (const f of fotos)
+    if (typeof f !== "string" || !/^data:image\/(jpeg|webp|png);base64,/.test(f) || f.length > 400_000) throw new Fout(400, "Ongeldige foto.");
+  // Hoogstens 6 tegelijk
+  const soorten: string[] = new Array(fotos.length);
+  let volgende = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(6, fotos.length) }, async () => {
+      while (volgende < fotos.length) {
+        const i = volgende++;
+        soorten[i] = await herkenFoto(env, fotos[i] as string);
+      }
+    }),
+  );
+  return { soorten };
 }
 
 // ——— Router ———
@@ -536,6 +600,7 @@ export default {
       const email = await controleerToken(env, verzoek);
       if (verzoek.method === "GET" && pathname === "/wagens") return antwoord({ wagens: await leesWagens(env) }, 200, origin);
       if (verzoek.method === "POST" && pathname === "/wagens") return antwoord(await voegToe(env, verzoek, email), 201, origin);
+      if (verzoek.method === "POST" && pathname === "/fotos/herken") return antwoord(await herkenFotos(env, verzoek), 200, origin);
       const m = pathname.match(/^\/wagens\/([^/]+)$/);
       // Slug enkel uit [a-z0-9-] (zie verwijder/bewerk); een kapotte codering is gewoon een ongeldige aanvraag
       const slug = m ? leesSlug(m[1]) : "";

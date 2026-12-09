@@ -13,7 +13,7 @@
  * Noodstop: vervang dit bestand door een versie die enkel `self.registration.unregister()` doet.
  * Logica gewijzigd? Verhoog VERSIE: oude caches worden dan opgeruimd.
  */
-const VERSIE = "v4"; // v4: lichter gecomprimeerde beelden (zelfde bestandsnamen)
+const VERSIE = "v5"; // v5: pagina's en wagenfoto's altijd vers nagekeken (wijzigingen uit het beheer meteen zichtbaar)
 const STATISCH = `cartist-statisch-${VERSIE}`;
 const BEELDEN = `cartist-beelden-${VERSIE}`;
 const PAGINAS = `cartist-paginas-${VERSIE}`;
@@ -68,7 +68,24 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 2. Beelden: meteen uit de cache, op de achtergrond bijwerken
+  // 2a. Foto's van wagens (01.jpg, 01-1080.avif, …): het beheer kan ze vervangen onder dezelfde naam. Eerst het net
+  //     (met een snelle controle "is er iets veranderd?", meestal een kort 304-antwoord), anders de bewaarde versie.
+  if (/\/images\/wagens\/[^/]+\/\d{2}[-.]/.test(pad)) {
+    e.respondWith(
+      caches.open(BEELDEN).then(async (cache) => {
+        try {
+          const res = await fetch(v, { cache: "no-cache" });
+          if (bewaarbaar(res)) cache.put(v, res.clone()).then(() => snoei(BEELDEN, MAX_BEELDEN));
+          return res;
+        } catch {
+          return (await cache.match(v)) || Response.error();
+        }
+      }),
+    );
+    return;
+  }
+
+  // 2b. Andere beelden: meteen uit de cache, op de achtergrond bijwerken
   if (/^\/(images|geoptimaliseerd|logo)\//.test(pad) || /\.(webp|avif|jpe?g|png|svg|glb|woff2?)$/i.test(pad)) {
     e.respondWith(
       caches.open(BEELDEN).then(async (cache) => {
@@ -91,10 +108,20 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // 3. Pagina's en paginagegevens: eerst het net, anders de laatst bewaarde versie
+  // 3. Pagina's en paginagegevens: eerst het net, anders de laatst bewaarde versie. Altijd nagekeken bij de server
+  //    (cache: no-cache): GitHub Pages laat browsers pagina's 10 minuten bewaren, waardoor een wijziging uit het beheer
+  //    anders pas na 10 minuten zichtbaar werd voor wie de site net bezocht had.
   if (v.mode === "navigate" || url.searchParams.has("_rsc") || pad.endsWith(".txt")) {
     e.respondWith(
-      fetch(v)
+      (v.mode === "navigate"
+        ? // Een navigatie-aanvraag kan niet met andere instellingen opnieuw gebruikt worden: een gelijke aanvraag maken
+          fetch(new Request(v.url, { cache: "no-cache", credentials: "same-origin", redirect: "follow" })).then((res) =>
+            // Doorverwezen (bv. /beheer → /beheer/): de browser zelf laten doorverwijzen (een doorverwezen antwoord
+            // geven op een navigatie is niet toegelaten)
+            res.redirected ? Response.redirect(res.url, 302) : res,
+          )
+        : fetch(v, { cache: "no-cache" })
+      )
         .then((res) => {
           if (bewaarbaar(res)) {
             const kopie = res.clone();

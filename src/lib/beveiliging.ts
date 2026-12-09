@@ -6,7 +6,8 @@
  *
  * 'unsafe-inline' voor scripts is nodig: Next.js zet de paginagegevens als inline scripts in een statische export
  * (zonder server kan er geen nonce per bezoek gemaakt worden). frame-ancestors en X-Frame-Options werken niet via
- * <meta>; /beheer/ weert inlijsten daarom zelf (zie Beheer.tsx).
+ * <meta>; /beheer/ weert inlijsten daarom zelf (zie Beheer.tsx). Met het CMS gekoppeld mag de site ook de openbare
+ * GitHub-API lezen: /beheer/ volgt daar de publicatie na het opslaan.
  */
 const herkomst = (url: string | undefined) => {
   try {
@@ -28,7 +29,7 @@ export function contentSecurityPolicy() {
     "style-src 'self' 'unsafe-inline'",
     `img-src ${lijst("'self'", "data:", "blob:", ga && "https://*.google-analytics.com https://www.googletagmanager.com", pixel && "https://www.facebook.com")}`,
     "font-src 'self'",
-    `connect-src ${lijst("'self'", formulier, cms, ga && "https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com", pixel && "https://www.facebook.com https://connect.facebook.net")}`,
+    `connect-src ${lijst("'self'", formulier, cms, cms && "https://api.github.com", ga && "https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com", pixel && "https://www.facebook.com https://connect.facebook.net")}`,
     "media-src 'self'",
     "worker-src 'self' blob:",
     "frame-src 'none'",
