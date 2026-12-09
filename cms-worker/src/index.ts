@@ -251,6 +251,7 @@ async function commit(env: Env, bericht: string, maakWijzigingen: (wagens: Recor
 
 const BRANDSTOFFEN = ["Diesel", "Benzine", "Plug-in hybride", "Elektrisch"];
 const TRANSMISSIES = ["Automaat", "Manueel"];
+const STATUSSEN = ["beschikbaar", "verkocht"];
 
 function maakSlug(tekst: string) {
   return tekst
@@ -361,7 +362,7 @@ function valideerWagen(invoer: Record<string, unknown>) {
     garantie: tekst(invoer.garantie, "Garantie", 30),
     batterij: tekst(invoer.batterij, "Batterij", 60),
     opties: lijst(invoer.opties, "Optie", 150, 120) ?? [],
-    status: "beschikbaar",
+    status: keuze(invoer.status, "Status", STATUSSEN) ?? "beschikbaar",
   };
   for (const k of Object.keys(wagen)) if (wagen[k] === undefined) delete wagen[k];
   return wagen;
@@ -457,9 +458,9 @@ async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
     });
     for (const pad of huidige.keys()) if (!nieuwePaden.has(pad)) wijzigingen.push({ pad, verwijder: true });
 
-    // Velden: wat het formulier beheert vervangen, de rest (draairender, status, lijst, …) behouden
+    // Velden: wat het formulier beheert vervangen (ook de status: te koop of verkocht), de rest (draairender, …) behouden
     // (reeks zit niet in het formulier: die blijft zoals hij was, anders zou de filter "Reeks" verspringen)
-    const beheerd = ["merk", "uitvoering", "korteUitvoering", "carPassUrl", "inleiding", "slot", "prijs", "bouwjaar", "eersteInschrijving", "kilometerstand", "brandstof", "transmissie", "versnellingen", "aandrijving", "carrosserie", "vermogenPk", "vermogenKw", "cilinderinhoudCc", "cilinders", "verbruik", "co2", "euronorm", "zitplaatsen", "deuren", "kleur", "interieur", "vorigeEigenaars", "laatsteOnderhoud", "onderhoudshistoriek", "nietRoker", "garantie", "batterij", "opties"];
+    const beheerd = ["merk", "uitvoering", "korteUitvoering", "carPassUrl", "inleiding", "slot", "prijs", "bouwjaar", "eersteInschrijving", "kilometerstand", "brandstof", "transmissie", "versnellingen", "aandrijving", "carrosserie", "vermogenPk", "vermogenKw", "cilinderinhoudCc", "cilinders", "verbruik", "co2", "euronorm", "zitplaatsen", "deuren", "kleur", "interieur", "vorigeEigenaars", "laatsteOnderhoud", "onderhoudshistoriek", "nietRoker", "garantie", "batterij", "opties", "status"];
     const bijgewerkt: Record<string, unknown> = { ...oud };
     for (const k of beheerd) delete bijgewerkt[k];
     for (const k of beheerd) if (nieuw[k] !== undefined) bijgewerkt[k] = nieuw[k];

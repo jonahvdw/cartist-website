@@ -5,6 +5,6 @@
  * Zonder JavaScript blijven data-intro en data-hero leeg: geen intro, hero meteen volledig zichtbaar.
  * Vangnet: na 10 s staat de intro hoe dan ook op "klaar", zodat de hero nooit blijft wachten.
  * Bij (her)laden start de pagina altijd bovenaan (bij de hero): de browser onthoudt de scrollpositie niet
- * (behalve bij een link naar een anker, bv. /#formulier).
+ * (behalve bij een link naar een anker, bv. /#formulier). Op /beheer/ (het CMS) speelt de intro nooit.
  */
-export const introScript = `(function(){var h=document.documentElement;h.dataset.js="";try{if(!location.hash){history.scrollRestoration="manual";scrollTo(0,0)}}catch(e){}var r=false;try{r=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}h.dataset.intro=r?"klaar":"actief";h.dataset.hero=r?"klaar":"speel";setTimeout(function(){h.dataset.intro="klaar"},10000)})();`;
+export const introScript = `(function(){var h=document.documentElement;h.dataset.js="";try{if(!location.hash){history.scrollRestoration="manual";scrollTo(0,0)}}catch(e){}var r=location.pathname.indexOf("/beheer")>-1;try{r=r||matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}h.dataset.intro=r?"klaar":"actief";h.dataset.hero=r?"klaar":"speel";setTimeout(function(){h.dataset.intro="klaar"},10000)})();`;

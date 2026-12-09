@@ -33,7 +33,11 @@ de website zelf blijft volledig statisch (GitHub Pages).
 
 ## Gebruikers
 
-Wachtwoorden worden nooit leesbaar bewaard, enkel als hash. Per gebruiker:
+Eenvoudigst: `node gebruikers-instellen.mjs` (in de app Terminal, in deze map). Het vraagt per persoon e-mailadres,
+naam en wachtwoord (onzichtbaar) en zet de volledige lijst meteen bij Cloudflare. Elke keer vervangt het de hele
+lijst: iemand toevoegen of verwijderen = het script opnieuw uitvoeren met de juiste personen.
+
+Met de hand kan ook. Wachtwoorden worden nooit leesbaar bewaard, enkel als hash. Per gebruiker:
 
 ```bash
 node wachtwoord-hash.mjs        # vraagt het wachtwoord (min. 12 tekens) en toont de hash

@@ -8,12 +8,13 @@ workers_dev = true
 # Vul in: eigenaar/naam van de GitHub-repository en het adres van de site (komma-gescheiden)
 REPO = "jonahvdw/cartist-website"
 BRANCH = "main"
-ALLOWED_ORIGINS = "https://www.cartist.be,https://cartist.be"
+# De testsite (GitHub Pages) en het latere eigen domein
+ALLOWED_ORIGINS = "https://jonahvdw.github.io,https://www.cartist.be,https://cartist.be"
 
 # Inlogpogingen (aanmaken met: npx wrangler kv namespace create POGINGEN, en het id hier invullen)
 [[kv_namespaces]]
 binding = "POGINGEN"
-id = "VUL_HIER_HET_KV_ID_IN"
+id = "78146b12e8f84deb805351360faa71ec"
 
 # Geheimen (nooit in dit bestand!), instellen met:
 #   npx wrangler secret put GITHUB_TOKEN

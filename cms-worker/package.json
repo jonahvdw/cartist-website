@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
-    "wachtwoord": "node wachtwoord-hash.mjs"
+    "wachtwoord": "node wachtwoord-hash.mjs",
+    "gebruikers": "node gebruikers-instellen.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5",
