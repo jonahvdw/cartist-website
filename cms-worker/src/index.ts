@@ -8,6 +8,7 @@
  *  - PUT    /wagens/:slug     bestaande wagen bewerken (gegevens + foto's) → één commit
  *  - DELETE /wagens/:slug     wagen + zijn foto's verwijderen → één commit
  *  - POST   /fotos/herken     kleine versies van foto's → per foto wat erop staat (Workers AI), voor de volgorde
+ *  - POST   /aanvraag         contactformulier van de site → e-mail naar Cartist (zonder login, zie aanvraag.ts)
  * Na elke commit bouwt en publiceert GitHub Actions de site opnieuw (± 1-2 minuten). Elk antwoord bevat de commit
  * (sha) en de repository, zodat /beheer/ de publicatie kan volgen (openbare GitHub-API).
  *
@@ -22,7 +23,9 @@
  *  - De GitHub-sleutel (GITHUB_TOKEN) blijft in de Worker: fijnmazig, enkel "Contents: read & write" op deze ene repository.
  */
 
-export interface Env {
+import { AanvraagFout, verwerkAanvraag, type AanvraagEnv } from "./aanvraag";
+
+export interface Env extends AanvraagEnv {
   POGINGEN: KVNamespace;
   /** Workers AI (beeldherkenning voor de volgorde van de foto's) */
   AI?: Ai;
@@ -596,6 +599,7 @@ export default {
     try {
       const { pathname } = new URL(verzoek.url);
       if (verzoek.method === "POST" && pathname === "/login") return antwoord(await login(env, verzoek), 200, origin);
+      if (verzoek.method === "POST" && pathname === "/aanvraag") return antwoord(await verwerkAanvraag(env, verzoek), 200, origin);
 
       const email = await controleerToken(env, verzoek);
       if (verzoek.method === "GET" && pathname === "/wagens") return antwoord({ wagens: await leesWagens(env) }, 200, origin);
@@ -608,7 +612,7 @@ export default {
       if (verzoek.method === "PUT" && m) return antwoord(await bewerk(env, slug, verzoek, email), 200, origin);
       return antwoord({ fout: "Niet gevonden." }, 404, origin);
     } catch (e) {
-      if (e instanceof Fout) return antwoord({ fout: e.message }, e.status, origin);
+      if (e instanceof Fout || e instanceof AanvraagFout) return antwoord({ fout: e.message }, e.status, origin);
       // Geen technische details naar buiten
       console.error(e);
       return antwoord({ fout: "Er ging iets mis. Probeer het later opnieuw." }, 500, origin);

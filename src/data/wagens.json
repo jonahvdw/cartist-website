@@ -1,6 +1,7 @@
 [
   {
     "slug": "bmw-318ia-touring",
+    "draairender": true,
     "merk": "BMW",
     "uitvoering": "318iA Touring M Sport Pro",
     "korteUitvoering": "318iA Touring",
@@ -179,6 +180,131 @@
     "status": "beschikbaar"
   },
   {
+    "slug": "bmw-330e",
+    "draairender": true,
+    "merk": "BMW",
+    "uitvoering": "330e",
+    "reeks": "3 Reeks",
+    "carPassUrl": "https://public.car-pass.be/vhr/0a7a90d0-661f-4fcf-a9bf-cd34c3957086?lang=nl",
+    "inleiding": "Sportief rijden en toch zuinig onderweg: deze BMW 330e combineert 252 pk en achterwielaandrijving met een gemiddeld verbruik van amper 1,9 l/100 km.",
+    "slot": [
+      "Een niet-rokerswagen met volledige onderhoudshistoriek, open dak, navigatie, sportzetels en 18 inch lichtmetalen velgen. Zijn laatste onderhoudsbeurt kreeg hij in augustus 2026.",
+      "Door ons nagekeken, gekeurd en klaar voor vertrek, met 12 maanden garantie."
+    ],
+    "prijs": 15900,
+    "bouwjaar": 2016,
+    "eersteInschrijving": "10/2016",
+    "kilometerstand": 113574,
+    "brandstof": "Plug-in hybride",
+    "transmissie": "Automaat",
+    "versnellingen": 8,
+    "aandrijving": "Achterwielaandrijving",
+    "carrosserie": "Berline",
+    "vermogenPk": 252,
+    "vermogenKw": 185,
+    "cilinderinhoudCc": 1998,
+    "cilinders": 4,
+    "verbruik": "1,9 l/100 km (gem.)",
+    "co2": 44,
+    "euronorm": "Euro 6b",
+    "zitplaatsen": 5,
+    "deuren": 4,
+    "kleur": "Blauw",
+    "interieur": "Grijs, gedeeltelijk leder",
+    "vorigeEigenaars": 2,
+    "laatsteOnderhoud": "08/2026",
+    "onderhoudshistoriek": true,
+    "nietRoker": true,
+    "opties": [
+      "Airconditioning",
+      "Armsteun",
+      "Cruisecontrol",
+      "Elektrisch verstelbare buitenspiegels",
+      "Elektrische ruiten",
+      "Getinte ramen",
+      "Lederen stuurwiel",
+      "Lendensteun",
+      "Lichtsensor",
+      "Multifunctioneel stuur",
+      "Navigatiesysteem",
+      "Open dak",
+      "Parkeerhulp",
+      "Parkeerhulp achter",
+      "Regensensor",
+      "Start/stop-systeem",
+      "Bluetooth",
+      "Boordcomputer",
+      "CD",
+      "Handsfree",
+      "MP3",
+      "Radio",
+      "USB",
+      "Airbags (bestuurder, passagier, zij, hoofd en achter)",
+      "Alarm",
+      "Antiblokkeersysteem (ABS)",
+      "Automatische tractiecontrole",
+      "Bandenspanningscontrole",
+      "Centrale vergrendeling met afstandsbediening",
+      "Dagrijlichten",
+      "Electronic Stability Program (ESP)",
+      "Isofix",
+      "Mistlampen",
+      "Noodoproepsysteem",
+      "Startonderbreker",
+      "Stuurbekrachtiging",
+      "Binnenspiegel automatisch dimmend",
+      "Lichtmetalen velgen (18\")",
+      "Sportzetels"
+    ],
+    "fotos": [
+      {
+        "src": "/images/wagens/bmw-330e/01.jpg",
+        "alt": "BMW 330e, foto 1 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/02.jpg",
+        "alt": "BMW 330e, foto 2 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/03.jpg",
+        "alt": "BMW 330e, foto 3 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/04.jpg",
+        "alt": "BMW 330e, foto 4 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/05.jpg",
+        "alt": "BMW 330e, foto 5 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/06.jpg",
+        "alt": "BMW 330e, foto 6 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/07.jpg",
+        "alt": "BMW 330e, foto 7 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/08.jpg",
+        "alt": "BMW 330e, foto 8 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/09.jpg",
+        "alt": "BMW 330e, foto 9 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/10.jpg",
+        "alt": "BMW 330e, foto 10 van 11"
+      },
+      {
+        "src": "/images/wagens/bmw-330e/11.jpg",
+        "alt": "BMW 330e, foto 11 van 11"
+      }
+    ],
+    "status": "beschikbaar"
+  },
+  {
     "slug": "bmw-118i-cabrio",
     "draairender": true,
     "merk": "BMW",
@@ -321,131 +447,6 @@
       {
         "src": "/images/wagens/bmw-118i-cabrio/15.jpg",
         "alt": "BMW 118i Cabrio, foto 15 van 15"
-      }
-    ],
-    "status": "beschikbaar"
-  },
-  {
-    "slug": "bmw-330e",
-    "draairender": true,
-    "merk": "BMW",
-    "uitvoering": "330e",
-    "reeks": "3 Reeks",
-    "carPassUrl": "https://public.car-pass.be/vhr/0a7a90d0-661f-4fcf-a9bf-cd34c3957086?lang=nl",
-    "inleiding": "Sportief rijden en toch zuinig onderweg: deze BMW 330e combineert 252 pk en achterwielaandrijving met een gemiddeld verbruik van amper 1,9 l/100 km.",
-    "slot": [
-      "Een niet-rokerswagen met volledige onderhoudshistoriek, open dak, navigatie, sportzetels en 18 inch lichtmetalen velgen. Zijn laatste onderhoudsbeurt kreeg hij in augustus 2026.",
-      "Door ons nagekeken, gekeurd en klaar voor vertrek, met 12 maanden garantie."
-    ],
-    "prijs": 15900,
-    "bouwjaar": 2016,
-    "eersteInschrijving": "10/2016",
-    "kilometerstand": 113574,
-    "brandstof": "Plug-in hybride",
-    "transmissie": "Automaat",
-    "versnellingen": 8,
-    "aandrijving": "Achterwielaandrijving",
-    "carrosserie": "Berline",
-    "vermogenPk": 252,
-    "vermogenKw": 185,
-    "cilinderinhoudCc": 1998,
-    "cilinders": 4,
-    "verbruik": "1,9 l/100 km (gem.)",
-    "co2": 44,
-    "euronorm": "Euro 6b",
-    "zitplaatsen": 5,
-    "deuren": 4,
-    "kleur": "Blauw",
-    "interieur": "Grijs, gedeeltelijk leder",
-    "vorigeEigenaars": 2,
-    "laatsteOnderhoud": "08/2026",
-    "onderhoudshistoriek": true,
-    "nietRoker": true,
-    "opties": [
-      "Airconditioning",
-      "Armsteun",
-      "Cruisecontrol",
-      "Elektrisch verstelbare buitenspiegels",
-      "Elektrische ruiten",
-      "Getinte ramen",
-      "Lederen stuurwiel",
-      "Lendensteun",
-      "Lichtsensor",
-      "Multifunctioneel stuur",
-      "Navigatiesysteem",
-      "Open dak",
-      "Parkeerhulp",
-      "Parkeerhulp achter",
-      "Regensensor",
-      "Start/stop-systeem",
-      "Bluetooth",
-      "Boordcomputer",
-      "CD",
-      "Handsfree",
-      "MP3",
-      "Radio",
-      "USB",
-      "Airbags (bestuurder, passagier, zij, hoofd en achter)",
-      "Alarm",
-      "Antiblokkeersysteem (ABS)",
-      "Automatische tractiecontrole",
-      "Bandenspanningscontrole",
-      "Centrale vergrendeling met afstandsbediening",
-      "Dagrijlichten",
-      "Electronic Stability Program (ESP)",
-      "Isofix",
-      "Mistlampen",
-      "Noodoproepsysteem",
-      "Startonderbreker",
-      "Stuurbekrachtiging",
-      "Binnenspiegel automatisch dimmend",
-      "Lichtmetalen velgen (18\")",
-      "Sportzetels"
-    ],
-    "fotos": [
-      {
-        "src": "/images/wagens/bmw-330e/01.jpg",
-        "alt": "BMW 330e, foto 1 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/02.jpg",
-        "alt": "BMW 330e, foto 2 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/03.jpg",
-        "alt": "BMW 330e, foto 3 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/04.jpg",
-        "alt": "BMW 330e, foto 4 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/05.jpg",
-        "alt": "BMW 330e, foto 5 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/06.jpg",
-        "alt": "BMW 330e, foto 6 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/07.jpg",
-        "alt": "BMW 330e, foto 7 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/08.jpg",
-        "alt": "BMW 330e, foto 8 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/09.jpg",
-        "alt": "BMW 330e, foto 9 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/10.jpg",
-        "alt": "BMW 330e, foto 10 van 11"
-      },
-      {
-        "src": "/images/wagens/bmw-330e/11.jpg",
-        "alt": "BMW 330e, foto 11 van 11"
       }
     ],
     "status": "beschikbaar"

@@ -30,6 +30,7 @@ const bronnen = {
   "bmw-118i-cabrio": "BMW 118i CABRIO for sale /Animatie aanbod homepagina/Cartist-Cabrio-WebP/Draai",
   "bmw-330e": "BMW 330e For Sale /BMW-3-Reeks-Blauw Aanbod Homepage/Cartist-BMW-3-Reeks-Vrijstaand-WebP/Draai",
   "bmw-i3": "BMW i3 For Sale/Aanbod homepagina animatie/Cartist-i3-WebP/Draai",
+  "bmw-318ia-touring": "BMW  318iA/Animatie aanbod/Cartist-BMW-Touring-Master/Draai",
 };
 /**
  * Reeksen die niet als nette draaitafel (8:3, 121 gelijke standen) zijn aangeleverd. Per wagen:
@@ -45,6 +46,7 @@ const bronnen = {
  */
 const stabiliseren = {
   "bmw-330e": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
+  "bmw-318ia-touring": { voor: 0, zij: 60, achter: 120, hoogte: 600, grond: 678, vast: true, opkuisen: false },
 };
 /**
  * Zichtbare grootte in de carrousel: elke wagen ± even groot, ook al verschillen ze in lengte (een C1 is veel korter
@@ -56,6 +58,7 @@ const grootte = {
   "bmw-118i-cabrio": 0.906,
   "bmw-i3": 0.984,
   "bmw-330e": 0.922,
+  "bmw-318ia-touring": 0.939,
 };
 /** Grondlijn als deel van de beeldhoogte (8:3-kader), het vaste punt bij het schalen */
 const GROND = 665 / 720;

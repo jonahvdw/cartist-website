@@ -43,7 +43,7 @@ export function WagenOpties({ opties }: { opties: string[] }) {
             aria-expanded={open}
             aria-controls={`${id}-lijst`}
             onClick={() => setOpen((o) => !o)}
-            className="t-klein mt-4 inline-flex cursor-pointer items-center gap-2 font-[650] text-white underline underline-offset-4 hover:text-cyaan"
+            className="t-klein mt-4 inline-flex min-h-6 cursor-pointer items-center gap-2 font-[650] text-white underline underline-offset-4 hover:text-cyaan"
           >
             {open ? "Toon minder opties" : `Toon alle opties (+${verborgen})`}
           </button>

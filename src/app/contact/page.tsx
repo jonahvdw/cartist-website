@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import { paginaMeta } from "@/lib/seo";
 import { contactHero } from "@/content/contact";
 import { homeFaq, homeFormulier } from "@/content/home";
-import { site } from "@/content/site";
 import { ContactSectie } from "@/components/sections/ContactSectie";
 import { FaqSectie } from "@/components/sections/FaqSectie";
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: `${site.bedrijf}, ${site.adres.join(", ")}`,
-};
+export const metadata: Metadata = paginaMeta({
+  titel: "Contact en afspraak in Oostnieuwkerke",
+  beschrijving:
+    "Plan een afspraak of testrit bij Cartist, Roeselarestraat 75, 8840 Oostnieuwkerke. Bel 051 24 24 17 of stuur ons een bericht via het formulier.",
+  pad: "/contact/",
+});
 
 /** Contact: de donkerblauwe contactsectie van de homepagina als pagina (titel = h1), daarna de veelgestelde vragen. */
 export default function ContactPagina() {

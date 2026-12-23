@@ -23,8 +23,9 @@ import { BUDGET, DROOMWAGEN, KIES_REDEN } from "@/lib/formulier";
  *  3. De wagen vertrekt en rijdt rechts uit beeld; intussen verschijnt "Bedankt".
  * Mislukt het versturen, dan komt het klembord terug met een foutmelding. Bij "beperk beweging": meteen "Bedankt".
  *
- * Verstuurt naar NEXT_PUBLIC_FORM_ENDPOINT (bv. Formspree). Zonder dat adres: testmodus (er wordt niets verstuurd,
- * de animatie speelt wel, met een melding).
+ * Verstuurt naar NEXT_PUBLIC_FORM_ENDPOINT: de Cartist-Worker (<adres van NEXT_PUBLIC_CMS_API>/aanvraag), die een
+ * opgemaakte e-mail van een no-reply-adres naar info@cartist.be stuurt (zie cms-worker/src/aanvraag.ts en de README
+ * daar). Zonder adres: testmodus (er wordt niets verstuurd, de animatie speelt wel, met een melding).
  */
 const ENDPOINT = process.env.NEXT_PUBLIC_FORM_ENDPOINT || "";
 const ANDERE_VRAGEN = "Andere vragen";
@@ -78,7 +79,7 @@ export function KlembordFormulier({
 
   // Overal op de site dezelfde keuzes (de wagens uit het aanbod komen er vanzelf bij)
   const keuzes = [
-    "H₂-motorflush",
+    "H₂-motorreiniging",
     "Automaat flushen",
     "Onderhoud",
     "Herstellingen",
@@ -294,9 +295,8 @@ export function KlembordFormulier({
             </div>
 
             <form ref={formRef} onSubmit={verstuur} className="mt-6 grid gap-5 sm:grid-cols-2">
-              <input type="hidden" name="_subject" value={`Website Cartist — ${onderwerp}`} />
               <input type="hidden" name="onderwerp" value={onderwerp} />
-              {/* Lokveld tegen spambots (Formspree negeert berichten waarin "_gotcha" ingevuld is): onzichtbaar voor
+              {/* Lokveld tegen spambots (de Worker verstuurt niets als "_gotcha" ingevuld is): onzichtbaar voor
                   mensen en schermlezers, niet bereikbaar met Tab */}
               <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" aria-hidden="true" className="pointer-events-none absolute -left-[9999px] size-px opacity-0" />
 

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { jsonLd, paginaMeta, wagenMetaBeschrijving, wagenMetaTitel, wagenSchema } from "@/lib/seo";
+import { IS_LIVE, SITE_URL } from "@/lib/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { wagenPagina } from "@/content/aanbod";
@@ -35,10 +37,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const wagen = vindWagen(slug);
   if (!wagen) return {};
-  return {
-    title: wagenTitel(wagen),
-    description: wagen.inleiding?.slice(0, 155),
-  };
+  return paginaMeta({
+    titel: wagenMetaTitel(wagen),
+    beschrijving: wagenMetaBeschrijving({ ...wagen, garantie: garantieVan(wagen) }),
+    pad: `/aanbod/${wagen.slug}/`,
+  });
 }
 
 export default async function WagenPagina({
@@ -140,6 +143,15 @@ export default async function WagenPagina({
 
   return (
     <>
+      {/* Gestructureerde gegevens van de wagen (enkel op de echte site) */}
+      {IS_LIVE && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: jsonLd(wagenSchema(SITE_URL, wagen, wagenMetaBeschrijving({ ...wagen, garantie: garantieVan(wagen) }))),
+          }}
+        />
+      )}
       {/* ——— Wagen: donker; de USP's lopen als banner onderaan de uitgelichte foto ——— */}
       <section className="wagen-kop vlak-donker relative isolate overflow-hidden pb-16 text-white sm:pb-24">
         <div className="pt-16 sm:pt-20" />
@@ -157,7 +169,7 @@ export default async function WagenPagina({
               <Strepen className="h-3.5 w-[17px] shrink-0" />
               <Link
                 href="/aanbod/"
-                className="underline-offset-4 hover:underline"
+                className="-my-1 inline-block py-1 underline-offset-4 hover:underline"
               >
                 Aanbod
               </Link>{" "}

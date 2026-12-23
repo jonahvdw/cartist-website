@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { paginaMeta } from "@/lib/seo";
 import { aanbodDroomwagen, aanbodHero, aanbodNietGevonden, aanbodVerkocht } from "@/content/aanbod";
 import { beschikbareWagens } from "@/data/wagens";
 import { Container } from "@/components/ui/basis";
@@ -8,10 +9,12 @@ import { ContactSectie } from "@/components/sections/ContactSectie";
 import { VerkochtBand } from "@/components/wagens/VerkochtBand";
 import { DroomwagenSectie } from "@/components/wagens/DroomwagenSectie";
 
-export const metadata: Metadata = {
-  title: "Aanbod tweedehands auto’s",
-  description: "Ontdek hier ons aanbod van tweedehands auto’s. Elke wagen bij Cartist wordt met zorg geselecteerd en voorbereid.",
-};
+export const metadata: Metadata = paginaMeta({
+  titel: "Tweedehands BMW, Mini en andere auto's kopen",
+  beschrijving:
+    "Ontdek ons aanbod tweedehandswagens: nagekeken, gekeurd, met Car-Pass en 12 maanden garantie. Bij Cartist in Oostnieuwkerke. Plan je testrit.",
+  pad: "/aanbod/",
+});
 
 export default function AanbodPagina() {
   return (

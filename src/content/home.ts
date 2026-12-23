@@ -71,7 +71,7 @@ export const homeUsps = {
     "**Radicale transparantie.** Doen wat we zeggen en zeggen wat we doen.",
     "**Efficiënt, eerlijk** en zonder gezever.",
     "**Eén pitstop voor jouw wagen:** sleutelen, verkopen en aankopen.",
-    "Met een **technisch hart**, olie als bloed en een aanpak afgestemd op jou.",
+    "Met een technisch hart, olie als bloed en een **aanpak afgestemd op jou.**",
   ],
   kortom: "Kortom: Maatwerk vóór papierwerk.",
 };

@@ -134,7 +134,7 @@ export function Footer() {
       </Container>
 
       {/* Lijn in de Cartist-kleuren met de wagen die eroverheen rijdt */}
-      <div aria-hidden="true" className="relative mt-6 h-[3px]">
+      <div aria-hidden="true" className="footer-rit-baan relative mt-6 h-[3px]">
         <span className="usp-streep absolute inset-0" />
         <span className="footer-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}

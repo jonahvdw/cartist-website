@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { paginaMeta } from "@/lib/seo";
 import {
   onderhoudDiensten,
   onderhoudFaq,
@@ -13,11 +14,12 @@ import { DienstenSlider } from "@/components/sections/DienstenSlider";
 import { Samenvatting } from "@/components/sections/Samenvatting";
 import { UspBanner } from "@/components/sections/UspBanner";
 
-export const metadata: Metadata = {
-  title: "Onderhoud en herstellingen",
-  description:
-    "Jouw persoonlijke pitstop voor je BMW. Geen overbodige werken. Wél op maat, met de techniek van vandaag en de service van vroeger.",
-};
+export const metadata: Metadata = paginaMeta({
+  titel: "Onderhoud en herstellingen BMW & Mini",
+  beschrijving:
+    "Onderhoud, herstellingen, banden, H₂-motorreiniging en automaat flushen voor je BMW of Mini in Oostnieuwkerke. Op maat, met behoud van garantie.",
+  pad: "/onderhoud-en-herstellingen/",
+});
 
 export default function OnderhoudPagina() {
   return (

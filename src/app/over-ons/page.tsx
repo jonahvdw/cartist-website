@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { paginaMeta } from "@/lib/seo";
 import { Beeld } from "@/components/ui/Beeld";
 import { overOnsContact, overOnsOvergang, overOnsVerhaal } from "@/content/overons";
 import { asset } from "@/lib/utils";
@@ -12,10 +13,12 @@ import { ContactSectie } from "@/components/sections/ContactSectie";
 import { Initialen } from "@/components/sections/ReviewKaart";
 import { reviews } from "@/data/reviews";
 
-export const metadata: Metadata = {
-  title: "Over ons",
-  description: "Met de techniek van vandaag, de service van vroeger.",
-};
+export const metadata: Metadata = paginaMeta({
+  titel: "Over ons: BMW & Mini specialist sinds 2016",
+  beschrijving:
+    "Steven en Isolde startten Cartist in 2016: een familiale garage en autohandel in Oostnieuwkerke met 20+ jaar ervaring in BMW en Mini. Maak kennis.",
+  pad: "/over-ons/",
+});
 
 /**
  * Cijfers in de hero (zoals op de homepagina, ze tellen op). De copy van Over ons had nog twee ontbrekende getallen

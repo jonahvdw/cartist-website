@@ -13,16 +13,18 @@ import { ServiceWorker } from "@/components/layout/ServiceWorker";
 import { PubliekeSite } from "@/components/layout/PubliekeSite";
 import { archivo, dmSans } from "./fonts";
 import { IS_LIVE, SITE_URL } from "@/lib/site";
+import { bedrijfSchema, DEELBEELD, jsonLd } from "@/lib/seo";
+import { site } from "@/content/site";
 import { contentSecurityPolicy } from "@/lib/beveiliging";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Cartist | Garage & Autohandel gespecialiseerd in BMW & Mini",
+    default: "BMW & Mini garage en autohandel in Oostnieuwkerke | Cartist",
     template: "%s | Cartist",
   },
   description:
-    "Garage & Autohandel gespecialiseerd in BMW & Mini. Aangedreven door passie, met de techniek van vandaag en de service van vroeger.",
+    "Tweedehands BMW of Mini kopen, of onderhoud op maat? Cartist in Oostnieuwkerke: 20+ jaar ervaring, 12 maanden garantie. Maak een afspraak.",
   // Testsite (geen NEXT_PUBLIC_SITE_URL): niet laten indexeren. Live: indexeren, met canonieke links en deelbeeld.
   ...(IS_LIVE
     ? {
@@ -32,7 +34,7 @@ export const metadata: Metadata = {
           type: "website",
           locale: "nl_BE",
           siteName: "Cartist",
-          images: [{ url: "/og-beeld.jpg", width: 1200, height: 630, alt: "BMW Alpina bij Cartist" }],
+          images: [DEELBEELD],
         },
       }
     : { robots: { index: false, follow: false } }),
@@ -52,6 +54,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="t-body flex min-h-dvh flex-col">
         {/* Bepaalt vóór de eerste weergave of de intro speelt */}
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        {/* Gestructureerde gegevens over het bedrijf (enkel op de echte site, met absolute adressen) */}
+        {IS_LIVE && (
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(bedrijfSchema(SITE_URL, site)) }} />
+        )}
         <PubliekeSite>
           <Intro />
           <a

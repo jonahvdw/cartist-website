@@ -31,6 +31,24 @@ de website zelf blijft volledig statisch (GitHub Pages).
 5. **Website koppelen**: op GitHub → Settings → Secrets and variables → Actions → Variables:
    `NEXT_PUBLIC_CMS_API` = het adres uit stap 4. Daarna opnieuw publiceren (push of "Run workflow").
 
+## Contactformulier → e-mail (POST /aanvraag)
+
+Alle formulieren van de site sturen naar deze Worker, die één opgemaakte mail stuurt van `no-reply@cartist.be` naar
+`info@cartist.be` (aan te passen in `wrangler.toml`: `AANVRAAG_VAN`, `AANVRAAG_NAAR`). Onderwerp: "{reden} — {naam}";
+bovenaan de reden groot, met de knoppen **Bel** (opent de telefoon) en **Mail** (opent de mailapp met een antwoord klaar).
+"Beantwoorden" gaat rechtstreeks naar de klant. Zie `src/aanvraag.ts`.
+
+Eenmalig:
+1. Gratis account op resend.com → *Domains* → `cartist.be` toevoegen en de getoonde DNS-records (SPF/DKIM) bij de
+   domeinbeheerder zetten. Wacht tot het domein "Verified" is.
+2. *API Keys* → sleutel aanmaken met enkel *Sending access* → `npx wrangler secret put RESEND_API_KEY`.
+3. `npx wrangler deploy`.
+4. GitHub → Settings → Secrets and variables → Actions → Variables: `NEXT_PUBLIC_FORM_ENDPOINT` =
+   het adres van de Worker + `/aanvraag`. Daarna opnieuw publiceren (push of "Run workflow").
+
+Beveiliging: enkel vanaf de eigen site (CORS), lokveld tegen bots, max. 5 aanvragen per 10 minuten per verbinding,
+alle invoer gecontroleerd en ge-escaped.
+
 ## Gebruikers
 
 Eenvoudigst: `node gebruikers-instellen.mjs` (in de app Terminal, in deze map). Het vraagt per persoon e-mailadres,

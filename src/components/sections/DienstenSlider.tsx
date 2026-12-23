@@ -58,6 +58,10 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
   const lagen = useRef<(HTMLDivElement | null)[]>([]);
   const rand = useRef<HTMLDivElement>(null);
   const kaarten = useRef(new Map<number, HTMLLIElement>());
+  const strook = useRef<HTMLDivElement>(null);
+  // Slepen met de muis door de kaartjes (op touch scrolt de browser zelf); na slepen telt de klik niet
+  const sleep = useRef<{ x: number; links: number; bewogen: boolean } | null>(null);
+  const negeerKlik = useRef(false);
   const oudePlaatsen = useRef(new Map<number, DOMRect>());
   const nieuwKaartje = useRef<number | null>(null);
   const bezig = useRef(false);
@@ -99,6 +103,9 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
 
       const s = sectie.getBoundingClientRect();
       const kaart = kaarten.current.get(doel)?.getBoundingClientRect();
+      // Kaartjes doorgeschoven? Terug naar het begin: de kaartjes schuiven vanaf hun zichtbare plaats (hierboven
+      // gemeten) naar hun nieuwe plaats, zodat de volgende dienst weer vooraan in beeld staat
+      if (strook.current) strook.current.scrollLeft = 0;
       // Vertrekpunt: het kaartje zelf, of (bv. bij "vorige") een smalle strook aan de rechterrand
       const r =
         kaart && kaart.width > 0
@@ -134,7 +141,7 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
         [{ clipPath: vanaf }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
         { duration: OVERGANG_MS, easing: ZACHT },
       );
-      // Witte rand van het kaartje groeit mee met de foto en vervaagt op het einde
+      // Rode rand van het kaartje groeit mee met de foto en vervaagt op het einde
       rand.current?.animate(
         [
           { top: `${r.top - s.top}px`, left: `${r.left - s.left}px`, width: `${r.right - r.left}px`, height: `${r.bottom - r.top}px`, borderRadius: "20px", opacity: 1 },
@@ -156,6 +163,8 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
   // Kaartjes die blijven schuiven van hun oude naar hun nieuwe plaats; het nieuwe kaartje (de vorige dienst) komt
   // achteraan binnen
   useLayoutEffect(() => {
+    // Opnieuw naar het begin: na het herschikken houdt de browser anders (scroll-snap) het vorige kaartje vast
+    if (strook.current) strook.current.scrollLeft = 0;
     const oud = oudePlaatsen.current;
     if (oud.size === 0 || stil) return;
     kaarten.current.forEach((el, k) => {
@@ -256,8 +265,8 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
         className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-52 bg-[linear-gradient(0deg,#fff_0%,rgb(255_255_255/0.94)_12%,rgb(255_255_255/0.78)_25%,rgb(255_255_255/0.55)_40%,rgb(255_255_255/0.32)_56%,rgb(255_255_255/0.14)_72%,rgb(255_255_255/0.04)_88%,transparent_100%)] sm:h-64"
       />
 
-      {/* Witte rand die tijdens de overgang meegroeit met de foto (enkel zichtbaar tijdens de animatie) */}
-      <div ref={rand} aria-hidden="true" className="pointer-events-none absolute z-[3] border-2 border-white/85 opacity-0" />
+      {/* Rode rand van het kaartje die tijdens de overgang meegroeit met de foto (enkel zichtbaar tijdens de animatie) */}
+      <div ref={rand} aria-hidden="true" className="pointer-events-none absolute z-[3] border-2 border-vermiljoen opacity-0" />
 
       <Container className="relative z-[4] flex flex-col justify-center gap-12 py-40 sm:py-48 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-44">
         {/* Tekst van de getoonde dienst */}
@@ -273,7 +282,15 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
               <Strepen className="h-3.5 w-[17px] shrink-0" />
               Onze diensten
             </p>
-            <h2 className="t-h1 mt-5 text-balance">{d.titel}</h2>
+            <h2 className="t-h1 mt-5 text-balance">
+              {/* Woorden met een koppelteken (bv. H₂-motorreiniging) niet afbreken */}
+              {d.titel.split(" ").map((woord, w) => (
+                <span key={w}>
+                  {w > 0 && " "}
+                  <span className="whitespace-nowrap">{woord}</span>
+                </span>
+              ))}
+            </h2>
             {d.vraag && <p className="t-intro mt-4 text-white">{d.vraag}</p>}
             <div className="t-body mt-4 max-w-md space-y-2 text-white/75">
               {d.tekst.map((zin) => (
@@ -288,12 +305,62 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
 
         {/* Kaartjes van de volgende diensten + bediening */}
         <div className="lg:col-span-6 lg:col-start-7">
-          {/* Meer kaartjes dan er plaats is? Dan lopen ze rechts uit beeld (de sectie knipt ze af) */}
+          {/* Meer kaartjes dan er plaats is? Dan lopen ze rechts uit beeld en kun je erdoor schuiven (swipen, trackpad
+              of slepen met de muis). De strook loopt door tot de rechterrand van het scherm; de ruimte boven en onder
+              houdt het optillen bij hover en de schaduw zichtbaar. */}
+          <div
+            ref={strook}
+            className={cn(
+              "no-scrollbar -mt-4 -mb-16 -ml-6 overflow-x-auto overscroll-x-contain pt-4 pb-16 pl-6",
+              // Tot de rechterrand van het scherm: de ruimte tussen de container en de schermrand (zie Container)
+              "[--rand-r:1rem] sm:[--rand-r:1.5rem] lg:[--rand-r:max(2rem,calc((100vw-80rem)/2+2rem))]",
+              "mr-[calc(-1*var(--rand-r))] pr-[var(--rand-r)]",
+              // Doorgeschoven kaartjes vervagen links zacht (in de lege marge; in rust valt er niets onder)
+              "[mask-image:linear-gradient(90deg,transparent,#000_1.5rem)]",
+              "cursor-grab snap-x snap-proximity scroll-pl-6 active:cursor-grabbing",
+            )}
+            onPointerDown={(e) => {
+              if (e.pointerType !== "mouse" || e.button !== 0 || !strook.current) return;
+              sleep.current = { x: e.clientX, links: strook.current.scrollLeft, bewogen: false };
+            }}
+            onPointerMove={(e) => {
+              const st = sleep.current;
+              const el = strook.current;
+              if (!st || !el) return;
+              const dx = e.clientX - st.x;
+              if (!st.bewogen && Math.abs(dx) < 6) return;
+              if (!st.bewogen) {
+                st.bewogen = true;
+                el.setPointerCapture(e.pointerId);
+                el.style.scrollSnapType = "none";
+              }
+              el.scrollLeft = st.links - dx;
+            }}
+            onPointerUp={(e) => {
+              const st = sleep.current;
+              sleep.current = null;
+              if (!st?.bewogen || !strook.current) return;
+              negeerKlik.current = true;
+              strook.current.releasePointerCapture(e.pointerId);
+              strook.current.style.scrollSnapType = "";
+            }}
+            onPointerCancel={() => {
+              sleep.current = null;
+              if (strook.current) strook.current.style.scrollSnapType = "";
+            }}
+            onClickCapture={(e) => {
+              if (!negeerKlik.current) return;
+              negeerKlik.current = false;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDragStart={(e) => e.preventDefault()}
+          >
           <ul className="flex w-max gap-3 sm:gap-4">
             {volgende.map((i) => (
               <li
                 key={diensten[i].titel}
-                className="shrink-0"
+                className="shrink-0 snap-start"
                 ref={(el) => {
                   if (el) kaarten.current.set(i, el);
                   else kaarten.current.delete(i);
@@ -303,31 +370,35 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
                   type="button"
                   onClick={() => ga(i)}
                   aria-label={`Toon ${diensten[i].kaart ?? diensten[i].titel}`}
-                  className="group relative block aspect-[3/4] w-32 cursor-pointer overflow-hidden rounded-[20px] shadow-[0_30px_50px_-24px_rgb(0_0_0/0.9)] transition-[transform,box-shadow] duration-500 ease-out hover:-translate-y-1.5 sm:w-40 lg:w-48"
+                  className="group relative block aspect-[3/4] w-44 cursor-pointer overflow-hidden rounded-[20px] [container-type:inline-size] shadow-[0_30px_50px_-24px_rgb(0_0_0/0.9)] transition-[transform,box-shadow] duration-500 ease-out hover:-translate-y-1.5 sm:w-48 lg:w-56"
                 >
                   <Beeld
                     src={asset(diensten[i].beeld.staand ?? diensten[i].beeld.src)}
                     alt=""
                     fill
-                    sizes="12rem"
+                    sizes="14rem"
                     className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                     style={{ objectPosition: diensten[i].beeld.positie }}
                   />
-                  {/* Donkerblauwe filter over de foto (lichter bij hover), onderaan dieper zodat de titel goed leesbaar is */}
-                  <span aria-hidden="true" className="absolute inset-0 bg-[rgb(10_20_48/0.38)] mix-blend-multiply transition-opacity duration-500 group-hover:opacity-50" />
-                  <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(0deg,rgb(8_16_40/0.92)_0%,rgb(10_20_48/0.55)_40%,rgb(10_20_48/0.12)_70%,transparent_100%)]" />
-                  {/* Witte rand bovenop de foto */}
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[20px] border-2 border-white/85 transition-colors duration-500 group-hover:border-white" />
-                  <span className="absolute inset-x-3.5 bottom-3.5 text-left">
-                    <span className="block h-px w-6 bg-white" />
-                    <span className="mt-2.5 block text-[0.95rem] leading-tight font-[650]">{diensten[i].kaart ?? diensten[i].titel}</span>
+                  {/* Witte overlay (lichter bij hover): groot contrast met de uitgelichte dienst; onderaan dekkender zodat de donkerblauwe titel goed leesbaar is */}
+                  <span aria-hidden="true" className="absolute inset-0 bg-white/20 transition-opacity duration-500 group-hover:opacity-0" />
+                  <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(0deg,rgb(255_255_255/0.92)_0%,rgb(255_255_255/0.6)_20%,rgb(255_255_255/0)_42%)]" />
+                  {/* Rode rand bovenop de foto */}
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[20px] border-2 border-vermiljoen" />
+                  {/* Titel in hoofdletters op één lijn: de grootte volgt de breedte van het kaartje (cqw), zodat de langste
+                      titel ("Officiële Forté verdeler") net past en alle kaartjes dezelfde lettergrootte hebben */}
+                  <span className="absolute inset-x-[7cqw] bottom-[7cqw] text-left">
+                    <span className="block text-[6cqw] leading-tight font-[700] tracking-[0.02em] whitespace-nowrap text-[#0a1430] uppercase">
+                      {diensten[i].kaart ?? diensten[i].titel}
+                    </span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
+          </div>
 
-          <div className="mt-7 flex items-center gap-5 sm:mt-9">
+          <div className="relative z-[1] mt-7 flex items-center gap-5 sm:mt-9">
             <div className="flex gap-2">
               {[
                 { stap: -1, label: "Vorige dienst", pijl: "M15 6l-6 6 6 6" },

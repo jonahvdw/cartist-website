@@ -43,10 +43,11 @@ export const onderhoudDiensten: {
   beeld: { src: string; positie: string; staand?: string; vierkant?: string };
 }[] = [
   {
-    titel: "H₂-motorflush",
-    vraag: "Je motor reinigen zonder hem uit elkaar te halen.",
+    titel: "H₂-motorreiniging",
+    vraag: "We reinigen je motor vanbinnen zonder hem uit elkaar te halen.",
     tekst: [
-      "Met waterstof pakken we koolstofaanslag aan. Zo kan je motor weer rustiger draaien en vlotter reageren wanneer je gas geeft.",
+      "We laten je motor via de luchtinlaat waterstof aanzuigen. Die helpt koolstofaanslag in de verbrandingskamers en op de uitlaatkleppen te verminderen.",
+      "Zo kan je motor rustiger draaien bij stilstand, vlotter reageren wanneer je gas geeft en minder koolstofmonoxide uitstoten.",
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
     beeld: {
@@ -58,9 +59,10 @@ export const onderhoudDiensten: {
   },
   {
     titel: "Automaat flushen",
-    vraag: "Soepel blijven schakelen en slijtage beperken.",
+    vraag: "We verversen ook de olie die bij een gewone oliewissel achterblijft.",
     tekst: [
-      "Door je automatische versnellingsbak te spoelen, vervangen we ook de olie die bij een gewone oliewissel achterblijft.",
+      "Met een spoelmachine laten we verse olie door het hele circuit van je automaat stromen, tot in de koppelomvormer en de oliekoeler.",
+      "Zo schakelt je automaat soepeler, slijten de onderdelen minder snel en verklein je de kans op dure herstellingen.",
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
     beeld: {
@@ -101,11 +103,13 @@ export const onderhoudDiensten: {
     beeld: { src: "/images/werkplaats-remmen.jpg", positie: "60% 45%" },
   },
   {
-    titel: "Cartist verdeelt het volledige Forté-gamma",
-    kaart: "Forté-producten",
+    titel: "Officiële Forté verdeler",
     keuze: "Advies over Forté-producten",
-    vraag: "We adviseren je over reinigers en additieven voor je motor en brandstofsysteem.",
-    tekst: ["Heeft je wagen er geen nodig? Dan zeggen we dat ook."],
+    vraag: "Bij Cartist vind je het volledige Forté-gamma, mét advies van je garagist.",
+    tekst: [
+      "Forté maakt professionele reinigers en additieven die vuil en aanslag uit je motor en brandstofsysteem helpen verwijderen.",
+      "We vertellen je eerlijk of een additief bij jouw wagen kan zorgen voor schonere injectoren, een betere verbranding en minder kans op storingen.",
+    ],
     knop: { label: "Vraag advies", href: "/contact/#formulier" },
     beeld: {
       src: "/images/dienst-forte.webp",

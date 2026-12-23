@@ -15,7 +15,8 @@ const KADERS = [
   ".verkocht-scroller",
   ".wagen-usp-band",
   ".aanbod-band",
-  ".footer-auto",
+  // De lijn, niet de wagen zelf: die wacht buiten beeld (links) en zou anders nooit "in beeld" komen en blijven stilstaan
+  ".footer-rit-baan",
   ".ooh-rol-zij",
   ".ooh-rol-gsm",
   ".kruis-draai",

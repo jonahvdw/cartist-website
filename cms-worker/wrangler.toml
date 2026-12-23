@@ -10,6 +10,9 @@ REPO = "jonahvdw/cartist-website"
 BRANCH = "main"
 # De testsite (GitHub Pages) en het latere eigen domein
 ALLOWED_ORIGINS = "https://jonahvdw.github.io,https://www.cartist.be,https://cartist.be"
+# Contactformulier (POST /aanvraag): no-reply-afzender (domein geverifieerd bij Resend) en ontvanger
+AANVRAAG_VAN = "Website Cartist <no-reply@cartist.be>"
+AANVRAAG_NAAR = "info@cartist.be"
 
 # Workers AI: beeldherkenning om de foto's van een wagen in de juiste volgorde te zetten (POST /fotos/herken)
 [ai]
@@ -24,3 +27,4 @@ id = "78146b12e8f84deb805351360faa71ec"
 #   npx wrangler secret put GITHUB_TOKEN
 #   npx wrangler secret put JWT_SECRET
 #   npx wrangler secret put GEBRUIKERS
+#   npx wrangler secret put RESEND_API_KEY   (contactformulier, zie README.md)

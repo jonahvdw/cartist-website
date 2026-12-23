@@ -824,6 +824,10 @@ a.formulier-contact:hover {
   background: #000; /* zwart, net als het menu */
 }
 .footer-link {
+  /* Tikvlak van minstens 24 px hoog (WCAG 2.5.8), zonder de tekst te verschuiven */
+  display: inline-block;
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
   color: rgb(255 255 255 / 0.8);
   text-decoration-line: underline;
   text-decoration-color: transparent;
@@ -2133,6 +2137,15 @@ main > .ooh.vlak-donker:first-child {
 }
 .ooh-cijfers {
   margin-top: clamp(0.75rem, 2.5svh, 1.5rem);
+}
+/* Vanaf tablet: tekst en cijfers blijven tussen de twee verticale banden (anders schuift "98%" eronder) */
+@media (min-width: 640px) {
+  .ooh-cijfers,
+  .ooh-intro {
+    --tussen-banden: calc(100vw - 2 * (var(--rol-breed) + clamp(0.5rem, 2vw, 2rem) + 0.75rem));
+    max-width: min(48rem, var(--tussen-banden));
+  }
+  .ooh-intro { max-width: min(36rem, var(--tussen-banden)); }
 }
 /* Gsm: één horizontale band boven de strepen en de wagen in plaats van de twee zijbanden */
 @media (max-width: 639px) {

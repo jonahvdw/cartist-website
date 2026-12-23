@@ -7,13 +7,17 @@ import localFont from "next/font/local";
  *     U+2000-206F,U+2070-209F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215,U+2248,U+FEFF,U+FFFD" --layout-features="*" --flavor=woff2
  */
 
-/** Archivo — titels en woordmerk (variabel: gewicht 100–900, breedte 62–125%) */
+/**
+ * Archivo — titels en woordmerk (variabel: gewicht 100–900, breedte 62–100%).
+ * De breedte-as is ingekort tot wat de site gebruikt (62–100%; −30% bestandsgrootte, letters ongewijzigd):
+ *   fonttools varLib.instancer Archivo-Variable.woff2 wdth=62:100 (daarna opnieuw als woff2 bewaard)
+ */
 export const archivo = localFont({
   src: "../fonts/Archivo-Variable.woff2",
   variable: "--font-archivo",
   weight: "100 900",
   display: "swap",
-  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+  declarations: [{ prop: "font-stretch", value: "62% 100%" }],
 });
 
 /** DM Sans — tekst, prijzen, navigatie en knoppen (variabel: gewicht 100–1000) */

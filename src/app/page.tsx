@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { paginaMeta } from "@/lib/seo";
 import { homeFaq, homeFormulier, homeHero, homeOplossing, homePijnpunt, homeUsps } from "@/content/home";
 import { beschikbareWagens } from "@/data/wagens";
 import { Pijnpunt } from "@/components/sections/Pijnpunt";
@@ -10,6 +12,14 @@ import { FaqSectie } from "@/components/sections/FaqSectie";
 import { HomeHero } from "@/components/sections/HomeHero";
 import { AanbodCarrousel } from "@/components/sections/AanbodCarrousel";
 import { ContactSectie } from "@/components/sections/ContactSectie";
+
+export const metadata: Metadata = paginaMeta({
+  titel: "BMW & Mini garage en autohandel in Oostnieuwkerke | Cartist",
+  beschrijving:
+    "Tweedehands BMW of Mini kopen, of onderhoud op maat? Cartist in Oostnieuwkerke: 20+ jaar ervaring, 12 maanden garantie. Maak een afspraak.",
+  pad: "/",
+  volledig: true,
+});
 
 export default function HomePagina() {
   return (
