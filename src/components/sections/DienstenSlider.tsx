@@ -163,7 +163,8 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
   // Kaartjes die blijven schuiven van hun oude naar hun nieuwe plaats; het nieuwe kaartje (de vorige dienst) komt
   // achteraan binnen
   useLayoutEffect(() => {
-    // Opnieuw naar het begin: na het herschikken houdt de browser anders (scroll-snap) het vorige kaartje vast
+    // Zeker terug aan het begin na het herschikken (geen scroll-snap: dat zette de strook na de wissel terug op het
+    // vorige kaartje en schoof dan zelf terug, waardoor de kaartjes versprongen)
     if (strook.current) strook.current.scrollLeft = 0;
     const oud = oudePlaatsen.current;
     if (oud.size === 0 || stil) return;
@@ -317,7 +318,7 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
               "mr-[calc(-1*var(--rand-r))] pr-[var(--rand-r)]",
               // Doorgeschoven kaartjes vervagen links zacht (in de lege marge; in rust valt er niets onder)
               "[mask-image:linear-gradient(90deg,transparent,#000_1.5rem)]",
-              "cursor-grab snap-x snap-proximity scroll-pl-6 active:cursor-grabbing",
+              "cursor-grab active:cursor-grabbing",
             )}
             onPointerDown={(e) => {
               if (e.pointerType !== "mouse" || e.button !== 0 || !strook.current) return;
@@ -332,7 +333,6 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
               if (!st.bewogen) {
                 st.bewogen = true;
                 el.setPointerCapture(e.pointerId);
-                el.style.scrollSnapType = "none";
               }
               el.scrollLeft = st.links - dx;
             }}
@@ -342,11 +342,9 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
               if (!st?.bewogen || !strook.current) return;
               negeerKlik.current = true;
               strook.current.releasePointerCapture(e.pointerId);
-              strook.current.style.scrollSnapType = "";
             }}
             onPointerCancel={() => {
               sleep.current = null;
-              if (strook.current) strook.current.style.scrollSnapType = "";
             }}
             onClickCapture={(e) => {
               if (!negeerKlik.current) return;
@@ -360,7 +358,7 @@ export function DienstenSlider({ diensten, onderwerp }: { diensten: Dienst[]; on
             {volgende.map((i) => (
               <li
                 key={diensten[i].titel}
-                className="shrink-0 snap-start"
+                className="shrink-0"
                 ref={(el) => {
                   if (el) kaarten.current.set(i, el);
                   else kaarten.current.delete(i);
