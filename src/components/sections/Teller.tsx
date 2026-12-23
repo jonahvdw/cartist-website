@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Getal dat optelt van 0 tot `tot` (bv. 1350 → "1350+", 4.9 → "4,9/5").
+ * Getal dat optelt van 0 tot `tot` (bv. 5500 → "5500+", 4.9 → "4,9/5").
  *
  * - Zonder JavaScript staat meteen het eindgetal er (dat rendert de server).
  * - Met JavaScript start het pas wanneer het getal in beeld is én de intro (BMW → Cartist) voorbij is.

@@ -1,15 +1,14 @@
 /**
  * OVER ONS — teksten letterlijk uit "Positionering_ Website copy.docx".
  */
-import { TEKST_ONTBREEKT } from "@/lib/utils";
 
 export const overOnsVerhaal = {
-  titel: "Met (aan-)gedreven passie: van kinds af aan, tot de dag van vandaag.",
+  titel: "Met aangedreven passie: van kinds af aan, tot de dag van vandaag.",
   alineas: [
     "Steven Bol groeide op tussen de geur van olie en het gekletter van moersleutels.",
     "Met vuile handen, grote ogen en een glimlach leerde hij het vak van zijn vader, Hugo.",
     "Hij volgde zijn passie, haalde zijn graduaat automechanica en werkte jaren zij aan zij met zijn vader.",
-    `In ${TEKST_ONTBREEKT} besloten Steven en zijn levenspartner Isolde om hun eigen garage en autohandel te starten…`,
+    "In 2016 besloten Steven en zijn levenspartner Isolde om hun eigen garage en autohandel te starten…",
   ],
   motto: { inleiding: "…Onder het motto:", tekst: "“Met de techniek van vandaag, de service van vroeger.”" },
 };
@@ -24,7 +23,7 @@ export const overOnsOvergang = {
     {
       naam: "Steven",
       tekst:
-        "Steven kreeg automechanica met de paplepel mee en heeft intussen meer dan 30 jaar ervaring onder de motorkap. Hoor je een vreemde tik, blijft er een lampje branden of wil je advies over je BMW of MINI? Hij legt je helder uit wat je nodig hebt en begeleidt je naar de beste oplossing.",
+        "Steven kreeg automechanica met de paplepel mee en heeft intussen meer dan 20 jaar ervaring onder de motorkap. Hoor je een vreemde tik, blijft er een lampje branden of wil je advies over je BMW of MINI? Hij legt je helder uit wat je nodig hebt en begeleidt je naar de beste oplossing.",
     },
     {
       naam: "Isolde",

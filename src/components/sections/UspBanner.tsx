@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { asset } from "@/lib/utils";
+import { asset, cn } from "@/lib/utils";
 import { BannerKlok } from "./BannerKlok";
 
 /**
@@ -10,12 +10,13 @@ import { BannerKlok } from "./BannerKlok";
  * Zuivere CSS (zie "USP-BANNER" in globals.css): de lijst staat er twee keer in, de band schuift één lijst op en
  * begint dan naadloos opnieuw. Bij "beperk beweging" staat alles stil.
  */
-const USPS = ["Gespecialiseerd in BMW & Mini", "30+ jaar ervaring", "Techniek van vandaag en de service van vroeger"];
+const USPS = ["Gespecialiseerd in BMW & Mini", "20+ jaar ervaring", "Techniek van vandaag en de service van vroeger"];
 
 /** Een lijst lang genoeg voor brede schermen: de USP's een paar keer na elkaar */
 const RONDE = [...USPS, ...USPS];
 
-export function UspBanner() {
+/** zonderLijn: geen scheidingslijn onderaan (bv. op de onderhoudpagina, waar de foto erboven al naadloos in het wit overloopt) */
+export function UspBanner({ zonderLijn = false }: { zonderLijn?: boolean }) {
   const lijst = (sleutel: string) => (
     <ul key={sleutel} className="usp-banner-lijst flex shrink-0 items-center">
       {RONDE.map((usp, i) => (
@@ -42,7 +43,7 @@ export function UspBanner() {
   );
 
   return (
-    <section aria-label="Waarom Cartist" className="usp-banner overflow-hidden border-b border-lijn bg-white py-5 sm:py-7">
+    <section aria-label="Waarom Cartist" className={cn("usp-banner overflow-hidden bg-white py-5 sm:py-7", !zonderLijn && "border-b border-lijn")}>
       {/* Voor schermlezers: de USP's één keer, gewoon als lijst */}
       <ul className="sr-only">
         {USPS.map((usp) => (

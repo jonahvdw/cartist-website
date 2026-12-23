@@ -1,22 +1,17 @@
 import { homeFaq, homeFormulier, homeHero, homeOplossing, homePijnpunt, homeUsps } from "@/content/home";
-import { beschikbareWagens, verkochteWagens } from "@/data/wagens";
-import { Container } from "@/components/ui/basis";
+import { beschikbareWagens } from "@/data/wagens";
 import { Pijnpunt } from "@/components/sections/Pijnpunt";
 import { OplossingScroll } from "@/components/sections/OplossingScroll";
 import { ReviewSpotlight } from "@/components/sections/ReviewSpotlight";
 import { UspBanner } from "@/components/sections/UspBanner";
 import { Samenvatting } from "@/components/sections/Samenvatting";
 import { reviews } from "@/data/reviews";
-import { Slider } from "@/components/sections/Slider";
 import { FaqSectie } from "@/components/sections/FaqSectie";
 import { HomeHero } from "@/components/sections/HomeHero";
 import { AanbodCarrousel } from "@/components/sections/AanbodCarrousel";
 import { ContactSectie } from "@/components/sections/ContactSectie";
-import { VerkochtKaart } from "@/components/wagens/WagenKaart";
 
 export default function HomePagina() {
-  const verkocht = verkochteWagens();
-
   return (
     <>
       {/* ——— 1. Hero: tekst links, fotokaart rechts met optellende cijfers en reviews op de foto ——— */}
@@ -24,19 +19,6 @@ export default function HomePagina() {
 
       {/* ——— 1b. Ons aanbod: carrousel met de wagens als 3D-draairender ——— */}
       <AanbodCarrousel wagens={beschikbareWagens().filter((w) => w.draairender)} />
-
-      {/* ——— 2. Bewijs: verkochte wagens (zodra er echte verkochte wagens zijn) ——— */}
-      {verkocht.length > 0 && (
-        <section aria-label="Verkochte wagens" className="border-b border-lijn bg-papier py-10 sm:py-12">
-          <Container>
-            <Slider label="Verkochte wagens" itemKlasse="w-[78%] sm:w-[45%] lg:w-[24%]">
-              {verkocht.map((w) => (
-                <VerkochtKaart key={w.slug} wagen={w} />
-              ))}
-            </Slider>
-          </Container>
-        </section>
-      )}
 
       {/* ——— 3. Herkenning ——— */}
       <Pijnpunt

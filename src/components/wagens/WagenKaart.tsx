@@ -62,35 +62,6 @@ export function WagenKaart({ wagen, priority = false }: { wagen: Wagen; priority
   );
 }
 
-/** Kaart van een verkochte wagen (slider "Verkocht"). */
-export function VerkochtKaart({ wagen }: { wagen: Wagen }) {
-  const foto = wagen.fotos[0];
-  return (
-    <div className="overflow-hidden rounded-2xl border border-lijn bg-white">
-      <div className="relative aspect-[4/3] overflow-hidden">
-        <Beeld
-          src={asset(foto.src)}
-          alt={foto.alt}
-          fill
-          sizes="(min-width: 1024px) 25vw, (min-width: 640px) 45vw, 80vw"
-          className="object-cover grayscale-[40%]"
-        />
-        <span className="t-bovenlabel absolute top-4 right-4 rounded-full bg-black px-4 py-2 text-white">Verkocht</span>
-      </div>
-      <div className="p-5">
-        <p className="t-h3 text-[1.375rem] leading-7">
-          {wagen.merk} {wagen.uitvoering}
-        </p>
-        <p className="t-klein mt-1 text-tekst-2">
-          {[wagen.bouwjaar, wagen.kilometerstand !== undefined && `${formatKm(wagen.kilometerstand)} km`]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Kaart van een wagen op de aanbodpagina: blauw glas, afgerond (op de donkerblauwe achtergrond van het aanbod).
  * Foto bovenaan, prijs, naam, brandstof en transmissie, een rij met kilometerstand, bouwjaar en garantie,

@@ -1,21 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { aanbodHero, wagenPagina } from "@/content/aanbod";
+import { wagenPagina } from "@/content/aanbod";
 import { site } from "@/content/site";
 import {
   beschikbareWagens,
   garantieVan,
-  gelijkaardigeWagens,
   vindWagen,
   wagenTitel,
 } from "@/data/wagens";
 import { asset, formatKm, formatPrijs } from "@/lib/utils";
-import { Container, Knop, Sectie, Strepen } from "@/components/ui/basis";
+import { Container, Strepen } from "@/components/ui/basis";
 import { IconTelefoon, IconVinkje } from "@/components/ui/Icons";
-import { SectieKop } from "@/components/sections/Gedeeld";
 import { reviews } from "@/data/reviews";
-import { stagger } from "@/lib/motion";
 import { ContactSectie } from "@/components/sections/ContactSectie";
 import { FotoGalerij } from "@/components/wagens/FotoGalerij";
 import { WagenTabs } from "@/components/wagens/WagenTabs";
@@ -24,7 +21,7 @@ import { WagenUspBand } from "@/components/wagens/WagenUspBand";
 import { UspBanner } from "@/components/sections/UspBanner";
 import { DienstAfspraak } from "@/components/sections/DienstAfspraak";
 import { WagenReviews } from "@/components/wagens/WagenReviews";
-import { WagenKaart } from "@/components/wagens/WagenKaart";
+import { AanbodCarrousel } from "@/components/sections/AanbodCarrousel";
 
 /** Elke wagen krijgt een eigen, vooraf gebouwde pagina (nodig voor GitHub Pages). */
 export function generateStaticParams() {
@@ -127,7 +124,6 @@ export default async function WagenPagina({
   ]
     .filter(Boolean)
     .join(" · ");
-  const anderen = gelijkaardigeWagens(wagen);
   const beschrijving = wagen.inleiding || wagen.lijst || wagen.slot;
 
   // Car-Pass-logo bij de titel: klikbaar naar het Car-Pass-rapport van deze wagen (als de link gekend is)
@@ -287,13 +283,10 @@ export default async function WagenPagina({
       {/* ——— Banner die van kleur verandert (zoals op de homepagina), tussen de wagen en de reviews ——— */}
       <UspBanner />
 
-      {/* ——— Reviews, statement en USP-loopband (donkerblauw) ——— */}
+      {/* ——— Reviews (donkerblauw) ——— */}
       <WagenReviews
         reviews={reviews}
         titel={wagenPagina.reviewsTitel}
-        statement={wagenPagina.usps.ondertitel}
-        ondertitel={wagenPagina.usps.titel}
-        usps={aanbodHero.kwaliteitslabel}
       />
 
       {/* ——— Testrit: klembord-formulier (zoals op de homepagina) ——— */}
@@ -303,30 +296,11 @@ export default async function WagenPagina({
         titel={wagenPagina.formulier.titel}
         tekst={`${wagenPagina.formulier.ondertitel} ${wagenPagina.formulier.tekst}`}
         onderwerp={`Testrit: ${titel}`}
+        standaard={`Interesse in de ${naam}`}
       />
 
-      {/* ——— Andere wagens ——— */}
-      {anderen.length > 0 && (
-        <Sectie className="bg-papier">
-          <Container>
-            <SectieKop
-              label="Ons aanbod"
-              titel={wagenPagina.anderen.titel}
-              intro={<p>{wagenPagina.anderen.ondertitel}</p>}
-            />
-            <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {anderen.map((w, i) => (
-                <li key={w.slug} data-reveal="" style={stagger(i)}>
-                  <WagenKaart wagen={w} />
-                </li>
-              ))}
-            </ul>
-            <div className="mt-10">
-              <Knop href="/aanbod/">Aanbod tweedehands auto’s</Knop>
-            </div>
-          </Container>
-        </Sectie>
-      )}
+      {/* ——— Aanbod: wagens in de spotlight (dezelfde carrousel als op de homepagina, met een eigen eyebrow) ——— */}
+      <AanbodCarrousel wagens={beschikbareWagens().filter((w) => w.draairender)} eyebrow="Misschien is dit ook iets voor jou?" />
     </>
   );
 }

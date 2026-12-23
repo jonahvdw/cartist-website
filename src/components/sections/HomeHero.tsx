@@ -12,7 +12,7 @@ import { Teller } from "./Teller";
 /**
  * HOMEHERO — de foto (BMW met Cartist-sticker op de bosweg) is de volledige achtergrond.
  *
- * Links, in wit: eyebrow, titel met "(C-)Artist." in accentkleur, intro, slogan, daaronder de drie cijfers uit de copy
+ * Links, in wit: eyebrow, titel met "CARTIST" in kleur (C lichtblauw, ARTIST rood, CAR onderlijnd), intro, slogan, daaronder de drie cijfers uit de copy
  * (even grote kaarten die optellen) en de twee knoppen. Onderaan, over de volle breedte: de reviewscroller
  * (rouleert automatisch, "Lees meer" opent de volledige review).
  *
@@ -128,24 +128,28 @@ export function HomeHero() {
   );
 }
 
-/** "Jouw persoonlijke (C-)Artist." → ["Jouw persoonlijke", "(C-)Artist."]: het laatste woord krijgt de accentkleur */
+/** "Jouw persoonlijke CARTIST." → ["Jouw persoonlijke", "CARTIST."]: het laatste woord krijgt de accentkleur */
 function splitsTitel(titel: string): [string, string] {
   const i = titel.lastIndexOf(" ");
   return i < 0 ? ["", titel] : [titel.slice(0, i), titel.slice(i + 1)];
 }
 
 /**
- * "(C-)Artist" in de kleuren van het Cartist-logo (zonder het zwart): "(C-)" kobalt, "Art" vermiljoen, "ist" cyaan.
+ * "CARTIST": "C" lichtblauw (cyaan), "ARTIST" rood (vermiljoen), en "CAR" onderlijnd in hetzelfde lichtblauw als de C
+ * (het woordspel Car + Artist). Leestekens erachter blijven wit.
  * Valt terug op één kleur als het woord ooit anders zou zijn.
  */
 function ArtistInKleur({ woord }: { woord: string }) {
-  const m = woord.match(/^(\(C-\))(Art)(ist)$/i);
+  const m = woord.match(/^(C)(AR)(TIST)([.!?]*)$/);
   if (!m) return <span className="text-cyaan">{woord}</span>;
   return (
     <span className="whitespace-nowrap">
-      <span className="text-kobalt">{m[1]}</span>
-      <span className="text-vermiljoen">{m[2]}</span>
-      <span className="text-cyaan">{m[3]}</span>
+      <span className="underline decoration-cyaan decoration-[0.07em] underline-offset-[0.14em] [text-decoration-skip-ink:none]">
+        <span className="text-cyaan">{m[1]}</span>
+        <span className="text-vermiljoen">{m[2]}</span>
+      </span>
+      <span className="text-vermiljoen">{m[3]}</span>
+      {m[4]}
     </span>
   );
 }

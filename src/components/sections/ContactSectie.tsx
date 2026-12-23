@@ -15,6 +15,7 @@ export function ContactSectie({
   titel,
   tekst,
   onderwerp,
+  standaard,
   niveau = "h2",
   className,
 }: {
@@ -23,6 +24,8 @@ export function ContactSectie({
   titel: string;
   tekst?: string;
   onderwerp: string;
+  /** Vooraf gekozen antwoord op "Voor wat neem je contact op?" (bv. de wagen van de pagina) */
+  standaard?: string;
   niveau?: "h1" | "h2";
   className?: string;
 }) {
@@ -71,7 +74,7 @@ export function ContactSectie({
         </div>
         <div data-reveal="" className="min-w-0 pt-4 lg:col-span-7 lg:pl-6">
           {/* Klembord: bij versturen gaat het in een map, de map in de wagen, en de wagen rijdt weg */}
-          <KlembordFormulier onderwerp={onderwerp} />
+          <KlembordFormulier onderwerp={onderwerp} standaard={standaard} />
         </div>
       </Container>
     </section>

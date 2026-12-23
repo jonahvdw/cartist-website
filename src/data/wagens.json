@@ -1,5 +1,184 @@
 [
   {
+    "slug": "bmw-318ia-touring",
+    "merk": "BMW",
+    "uitvoering": "318iA Touring M Sport Pro",
+    "korteUitvoering": "318iA Touring",
+    "reeks": "3 Reeks",
+    "carPassUrl": "https://public.car-pass.be/vhr/f0802255-fe58-40ab-b2bc-e6e3b7d7976b?lang=nl",
+    "inleiding": "Amper twee jaar oud en volledig uitgerust: deze BMW 318iA Touring in M Sport Pro Shadow Line combineert 156 pk en een automaat met de ruimte van een break.",
+    "slot": [
+      "Een niet-rokerswagen met onderhoudshistoriek, 360°-camera, adaptieve cruise control, elektrische achterklep, Alcantara sportzetels met zetel- en stuurverwarming en 19 inch lichtmetalen velgen. Zijn laatste onderhoudsbeurt kreeg hij in februari 2026.",
+      "Door ons nagekeken, gekeurd en klaar voor vertrek, met 12 maanden garantie."
+    ],
+    "prijs": 35900,
+    "bouwjaar": 2024,
+    "eersteInschrijving": "09/2024",
+    "kilometerstand": 33436,
+    "brandstof": "Benzine",
+    "transmissie": "Automaat",
+    "aandrijving": "Achterwielaandrijving",
+    "carrosserie": "Break",
+    "vermogenPk": 156,
+    "vermogenKw": 115,
+    "cilinderinhoudCc": 1998,
+    "cilinders": 4,
+    "co2": 158,
+    "euronorm": "Euro 6e",
+    "zitplaatsen": 5,
+    "deuren": 5,
+    "kleur": "Brooklyn grijs metallic",
+    "interieur": "Zwart, Alcantara",
+    "vorigeEigenaars": 2,
+    "laatsteOnderhoud": "02/2026",
+    "onderhoudshistoriek": true,
+    "nietRoker": true,
+    "opties": [
+      "360°-camera",
+      "Achterbank 1/3 - 2/3",
+      "Armsteun",
+      "Elektrisch verstelbare buitenspiegels",
+      "Elektrische achterklep",
+      "Elektrische ruiten",
+      "Getinte ramen",
+      "Keyless Entry",
+      "Lederen stuurwiel",
+      "Lichtsensor",
+      "Multifunctioneel stuur",
+      "Navigatiesysteem",
+      "Parkeerhulp",
+      "Parkeerhulp achter",
+      "Parkeerhulp automatisch",
+      "Parkeerhulp met camera",
+      "Parkeerhulp voor",
+      "Regensensor",
+      "Start/stop-systeem",
+      "Stuurwielverwarming",
+      "Voorruitverwarming",
+      "Zetelverwarming",
+      "Android Auto",
+      "Apple CarPlay",
+      "Bluetooth",
+      "Boordcomputer",
+      "Digitale radio-ontvangst (DAB)",
+      "Volledig digitaal instrumentenpaneel",
+      "Geluidsinstallatie",
+      "Handsfree",
+      "MP3",
+      "Muziekstreaming geïntegreerd",
+      "Radio",
+      "USB",
+      "Airbags (bestuurder, passagier, zij, hoofd en achter)",
+      "Adaptieve cruise control",
+      "Adaptieve verlichting",
+      "Alarm",
+      "Antiblokkeersysteem (ABS)",
+      "Automatische tractiecontrole",
+      "Bandenspanningscontrole",
+      "Botswaarschuwing",
+      "Centrale vergrendeling met afstandsbediening",
+      "Dodehoekdetectie",
+      "Electronic Stability Program (ESP)",
+      "Emergency Brake Assist",
+      "Grootlichtassistent",
+      "Isofix",
+      "Volledige LED-koplampen",
+      "LED-dagrijlichten",
+      "Lane Departure Warning",
+      "Noodoproepsysteem",
+      "Snelheidsbegrenzer",
+      "Startonderbreker",
+      "Stuurbekrachtiging",
+      "Verblindingsvrij grootlicht",
+      "Verkeersbordherkenning",
+      "Aanraakscherm",
+      "Bagagerek",
+      "Bagageruimte-afscheiding",
+      "Binnenspiegel automatisch dimmend",
+      "Lichtmetalen velgen (19\")",
+      "Sfeerverlichting",
+      "Spoiler",
+      "Sportophanging",
+      "Sportpakket",
+      "Sportzetels"
+    ],
+    "fotos": [
+      {
+        "src": "/images/wagens/bmw-318ia-touring/01.webp",
+        "alt": "BMW 318iA Touring, foto 1 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/02.webp",
+        "alt": "BMW 318iA Touring, foto 2 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/03.webp",
+        "alt": "BMW 318iA Touring, foto 3 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/04.webp",
+        "alt": "BMW 318iA Touring, foto 4 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/05.webp",
+        "alt": "BMW 318iA Touring, foto 5 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/06.webp",
+        "alt": "BMW 318iA Touring, foto 6 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/07.webp",
+        "alt": "BMW 318iA Touring, foto 7 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/08.webp",
+        "alt": "BMW 318iA Touring, foto 8 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/09.webp",
+        "alt": "BMW 318iA Touring, foto 9 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/10.webp",
+        "alt": "BMW 318iA Touring, foto 10 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/11.webp",
+        "alt": "BMW 318iA Touring, foto 11 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/12.webp",
+        "alt": "BMW 318iA Touring, foto 12 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/13.webp",
+        "alt": "BMW 318iA Touring, foto 13 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/14.webp",
+        "alt": "BMW 318iA Touring, foto 14 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/15.webp",
+        "alt": "BMW 318iA Touring, foto 15 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/16.webp",
+        "alt": "BMW 318iA Touring, foto 16 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/17.webp",
+        "alt": "BMW 318iA Touring, foto 17 van 18"
+      },
+      {
+        "src": "/images/wagens/bmw-318ia-touring/18.webp",
+        "alt": "BMW 318iA Touring, foto 18 van 18"
+      }
+    ],
+    "status": "beschikbaar"
+  },
+  {
     "slug": "bmw-118i-cabrio",
     "draairender": true,
     "merk": "BMW",
@@ -335,7 +514,7 @@
         "alt": "BMW i3, foto 12 van 12"
       }
     ],
-    "status": "beschikbaar"
+    "status": "verkocht"
   },
   {
     "slug": "citroen-c1",

@@ -12,7 +12,7 @@ import { useEffect } from "react";
 const KADERS = [
   ".usp-banner",
   ".review-scroller",
-  ".wr-band",
+  ".verkocht-scroller",
   ".wagen-usp-band",
   ".aanbod-band",
   ".footer-auto",

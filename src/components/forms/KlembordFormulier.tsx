@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { asset, cn } from "@/lib/utils";
 import { KnopButton, Strepen } from "@/components/ui/basis";
 import { beschikbareWagens } from "@/data/wagens";
 import { Keuzelijst } from "./Keuzelijst";
+import { BudgetSchuif } from "./BudgetSchuif";
+import { BUDGET, DROOMWAGEN, KIES_REDEN } from "@/lib/formulier";
 
 /**
  * CONTACTFORMULIER ALS KLEMBORD (homepagina).
  *
- * Vragen: waarvoor (keuzelijst: onderhoud, herstellingen, een wagen uit ons aanbod, mijn tweedehandswagen verkopen),
+ * Vragen: waarvoor (keuzelijst: onderhoud, herstellingen, een wagen uit ons aanbod, mijn droomwagen vinden, mijn
+ * tweedehandswagen verkopen; bij "Mijn droomwagen vinden" verschijnt een budgetschuif van 5.000 tot 200.000 euro),
  * volledige naam, e-mail, telefoon, adres (optioneel) en meer informatie (optioneel). In elk veld staat een lichtgrijs voorbeeld dat verdwijnt
  * zodra je begint te typen.
  *
@@ -75,16 +78,35 @@ export function KlembordFormulier({
 
   // Overal op de site dezelfde keuzes (de wagens uit het aanbod komen er vanzelf bij)
   const keuzes = [
+    "H₂-motorflush",
+    "Automaat flushen",
     "Onderhoud",
     "Herstellingen",
     "Banden en depannage",
+    "Advies over Forté-producten",
     ...beschikbareWagens().map((w) => `Interesse in de ${w.merk} ${w.uitvoering}`),
+    DROOMWAGEN,
     "Mijn tweedehandswagen verkopen",
     ANDERE_VRAGEN,
   ];
   // Bij "Andere vragen" moet "Meer informatie" ingevuld worden (anders weten we niet waarover het gaat)
   const [reden, setReden] = useState(standaard);
   const meerVerplicht = reden === ANDERE_VRAGEN;
+  const [budget, setBudget] = useState<[number, number]>([BUDGET.min, BUDGET.max]);
+
+  // Een knop elders op de pagina (bv. "Niet gevonden wat je zocht?") kiest een reden: de keuzelijst begint opnieuw
+  // met die keuze (nieuwe key), zodat ook het budgetvak meteen verschijnt
+  const [voorkeuze, setVoorkeuze] = useState("");
+  useEffect(() => {
+    const kies = (e: Event) => {
+      const keuze = (e as CustomEvent<string>).detail;
+      if (!keuze || fase !== "invullen") return;
+      setVoorkeuze(keuze);
+      setReden(keuze);
+    };
+    window.addEventListener(KIES_REDEN, kies);
+    return () => window.removeEventListener(KIES_REDEN, kies);
+  }, [fase]);
 
   const stuurDoor = async (form: HTMLFormElement) => {
     if (!ENDPOINT) return "test" as const;
@@ -242,6 +264,7 @@ export function KlembordFormulier({
     verwijderBedankt();
     terugzetten();
     formRef.current?.reset();
+    setBudget([BUDGET.min, BUDGET.max]);
     setTest(false);
     setFase("invullen");
   };
@@ -281,8 +304,23 @@ export function KlembordFormulier({
                 <label htmlFor={`${id}-reden`} className="kveld-label">
                   Voor wat neem je contact op?<span className="text-vermiljoen" aria-hidden="true"> *</span>
                 </label>
-                <Keuzelijst id={`${id}-reden`} name="reden" keuzes={keuzes} standaard={standaard} verplicht onChange={setReden} />
+                <Keuzelijst
+                  key={voorkeuze}
+                  id={`${id}-reden`}
+                  name="reden"
+                  keuzes={keuzes}
+                  standaard={voorkeuze || standaard}
+                  verplicht
+                  onChange={setReden}
+                />
               </div>
+
+              {/* Mijn droomwagen vinden: raming van het budget (verschijnt enkel bij die keuze) */}
+              {reden === DROOMWAGEN && (
+                <div className="sm:col-span-2">
+                  <BudgetSchuif id={`${id}-budget`} waarde={budget} onChange={setBudget} />
+                </div>
+              )}
 
               <div className="sm:col-span-2">
                 <label htmlFor={`${id}-naam`} className="kveld-label">

@@ -6,8 +6,8 @@ import type { FaqItem } from "./types";
 
 export const homeHero = {
   label: "Garage & Autohandel gespecialiseerd in BMW & Mini",
-  titel: "Jouw persoonlijke (C-)Artist.",
-  intro: ["(Aan-)gedreven door passie, met de techniek van vandaag en de service van vroeger."],
+  titel: "Jouw persoonlijke CARTIST.",
+  intro: ["Aangedreven door passie, met de techniek van vandaag en de service van vroeger."],
   slogan: "Vol goesting vertrekken. Vol vertrouwen toekomen.",
   knoppen: [
     { label: "Aanbod tweedehands auto’s", href: "/aanbod/" },
@@ -24,8 +24,8 @@ export const homeHeroFoto = {
   alt: "Zwarte BMW 3 Reeks Touring Alpina met Cartist-sticker op een bochtige bosweg, met Steven en Isolde aan boord",
   /** Cijfers uit de copy: rechtsboven op de foto, tellen op van 0 */
   cijfers: [
-    { icoon: "klok", tot: 30, decimalen: 0, achter: "+", label: "jaar ervaring" },
-    { icoon: "weg", tot: 1350, decimalen: 0, achter: "+", label: "terug op weg geholpen" },
+    { icoon: "klok", tot: 20, decimalen: 0, achter: "+", label: "jaar ervaring" },
+    { icoon: "weg", tot: 5500, decimalen: 0, achter: "+", label: "terug op weg geholpen" },
     { icoon: "ster", tot: 4.9, decimalen: 1, achter: "/5", labelGetal: 145, label: "Google Reviews" },
   ] as {
     icoon: "klok" | "weg" | "ster";

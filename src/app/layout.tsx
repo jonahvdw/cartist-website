@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | Cartist",
   },
   description:
-    "Garage & Autohandel gespecialiseerd in BMW & Mini. (Aan-)gedreven door passie, met de techniek van vandaag en de service van vroeger.",
+    "Garage & Autohandel gespecialiseerd in BMW & Mini. Aangedreven door passie, met de techniek van vandaag en de service van vroeger.",
   // Testsite (geen NEXT_PUBLIC_SITE_URL): niet laten indexeren. Live: indexeren, met canonieke links en deelbeeld.
   ...(IS_LIVE
     ? {

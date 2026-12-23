@@ -11,57 +11,70 @@ export const onderhoudHero = {
   knop: { label: "Maak een afspraak", href: "/contact/#formulier" },
 };
 
-export const onderhoudPijnpunt = {
-  titel: "Te vaak zien we nog DDT…",
-  intro: "Niet alleen op TV bij FC De Kampioenen, maar ook in het wild bij garages:",
-  punten: [
-    "Onnodige herstellingen. Vage uitleg. Te hoge facturen.",
-    "Foute analyses. Problemen blijven. Jij moet iedere keer terugkomen.",
-    "Half werk. Je geraakt niet door de keuring. Te veel tijd verloren.",
-  ],
-  amplificatie: [
-    "Niets is vervelender dan een onbetrouwbare garagist…",
-    "Hij wrijft in zijn handen…",
-    "En jij? Jij staat (letterlijk) stil, met de oplopende factuur in je hand.",
-  ],
-  /** Kleine ronde foto boven de titel */
-  afbeelding: { src: "/images/cartist/ddt-320.webp", alt: "DDT (Dimitri De Tremmerie)" },
-};
-
 export const onderhoudOplossing = {
-  titel: "Cartist bewijst dat het anders kan.",
-  tekst: [
-    "We kunnen het niet beter uitleggen dan onze dierbare klanten hierboven…",
-    "En dat willen we ook niet.",
-    "Maar toch, om ons even samen te vatten:",
-  ],
+  eyebrow: "Op maat van jouw wagen",
+  titel: "Cartist = Puur Maatwerk.",
+  tekst: ["Bij Cartist kies je voor een oplossing op maat.", "En dat nemen we letterlijk:"],
   // **…** = vetgedrukt (enkel opmaak, de tekst is letterlijk de copy)
   punten: [
     "**Diagnose** met professionele uitleesapparatuur. Herstelling met **originele onderdelen**.",
     "**Radicale transparantie.** Doen wat we zeggen - zeggen wat we doen.",
     "**Persoonlijk contact.** We ontvangen je zoals familie.",
-    "**(Aan-)gedreven door passie.** Efficiënt, eerlijk en zonder gezever.",
+    "**Aangedreven door passie.** Efficiënt, eerlijk en zonder gezever.",
     "Met een **technisch hart**, olie als bloed en maatwerk afgestemd op je wagen.",
   ],
   kortom: [
     "Kortom: Maatwerk, vakwerk en handwerk - Bóven papierwerk.",
-    "We lossen het niet enkel op. We voorkomen dat het opnieuw gebeurt.",
+    "Wij staan in voor de levensduur van je wagen.",
   ],
 };
 
-/** De drie diensten (copy aangeleverd december 2026). De foto's zijn tijdelijke sfeerbeelden (zie FOTO-BRONNEN.md). */
+/** De diensten, in de volgorde van de slider (copy aangeleverd december 2026). De foto's zijn tijdelijke sfeerbeelden (zie FOTO-BRONNEN.md). */
 export const onderhoudDiensten: {
   titel: string;
+  /** Korte titel op het kaartje van de slider */
+  kaart?: string;
+  /** Keuze die in het formulier vooraf ingevuld staat (standaard de titel) */
+  keuze?: string;
   vraag?: string;
   tekst: string[];
   knop: { label: string; href: string };
-  beeld: { src: string; positie: string };
+  /** `staand` (gsm) en `vierkant` (tablet): optionele andere uitsneden voor kleinere schermen */
+  beeld: { src: string; positie: string; staand?: string; vierkant?: string };
 }[] = [
+  {
+    titel: "H₂-motorflush",
+    vraag: "Je motor reinigen zonder hem uit elkaar te halen.",
+    tekst: [
+      "Met waterstof pakken we koolstofaanslag aan. Zo kan je motor weer rustiger draaien en vlotter reageren wanneer je gas geeft.",
+    ],
+    knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
+    beeld: {
+      src: "/images/dienst-h2-motorflush.webp",
+      positie: "50% 45%",
+      staand: "/images/dienst-h2-motorflush-staand.webp",
+      vierkant: "/images/dienst-h2-motorflush-vierkant.webp",
+    },
+  },
+  {
+    titel: "Automaat flushen",
+    vraag: "Soepel blijven schakelen en slijtage beperken.",
+    tekst: [
+      "Door je automatische versnellingsbak te spoelen, vervangen we ook de olie die bij een gewone oliewissel achterblijft.",
+    ],
+    knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
+    beeld: {
+      src: "/images/dienst-automaat.webp",
+      positie: "60% 50%",
+      staand: "/images/dienst-automaat-staand.webp",
+      vierkant: "/images/dienst-automaat-vierkant.webp",
+    },
+  },
   {
     titel: "Onderhoud",
     vraag: "Motor flushen? Oliefilter vervangen? Controle van vitale functies?",
     tekst: [
-      "Wij onderhouden je wagen van klein tot groot - op maat, efficiënt en mét behoud van garantie.",
+      "Geen standaardpakket: wij bepalen wat jouw BMW of Mini écht nodig heeft - op maat, efficiënt en mét behoud van garantie.",
       "Zo ben je zeker van de duurzaamheid van je wagen, optimaliseer je het verbruik en rijd je altijd veilig.",
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
@@ -86,6 +99,20 @@ export const onderhoudDiensten: {
     ],
     knop: { label: "Plan een afspraak in", href: "/contact/#formulier" },
     beeld: { src: "/images/werkplaats-remmen.jpg", positie: "60% 45%" },
+  },
+  {
+    titel: "Cartist verdeelt het volledige Forté-gamma",
+    kaart: "Forté-producten",
+    keuze: "Advies over Forté-producten",
+    vraag: "We adviseren je over reinigers en additieven voor je motor en brandstofsysteem.",
+    tekst: ["Heeft je wagen er geen nodig? Dan zeggen we dat ook."],
+    knop: { label: "Vraag advies", href: "/contact/#formulier" },
+    beeld: {
+      src: "/images/dienst-forte.webp",
+      positie: "50% 62%",
+      staand: "/images/dienst-forte-staand.jpg",
+      vierkant: "/images/dienst-forte-vierkant.webp",
+    },
   },
 ];
 

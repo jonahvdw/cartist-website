@@ -22,8 +22,8 @@ export const metadata: Metadata = {
  * ("X +"); daarom staan hier de gekende cijfers van de homepagina.
  */
 const cijfers = [
-  { Icoon: IconKlok, tot: 30, decimalen: 0, achter: "+", label: "jaar ervaring" },
-  { Icoon: IconWeg, tot: 1350, decimalen: 0, achter: "+", label: "klanten veilig op weg geholpen" },
+  { Icoon: IconKlok, tot: 20, decimalen: 0, achter: "+", label: "jaar ervaring" },
+  { Icoon: IconWeg, tot: 5500, decimalen: 0, achter: "+", label: "klanten veilig op weg geholpen" },
   { Icoon: IconSter, tot: 4.9, decimalen: 1, achter: "/5", label: "145 Google Reviews - 98% tevreden" },
 ];
 

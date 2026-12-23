@@ -6,7 +6,7 @@ import { BronLogo, ReviewScroller, Sterren } from "./ReviewKaart";
  * REVIEWS OP DE ONDERHOUDPAGINA — enkel Google-reviews over de garage (onderhoud en herstellingen), geen AutoScout24.
  * Een automatische banner zoals in de hero van de homepagina (rechts naar links, pauzeert bij hover, versleepbaar met muis of vinger), maar met
  * kaarten in blauw glas op een donkerblauwe achtergrond. Bovenaan loopt het zwart van de hero als een schaduw
- * zacht over in het blauw; de sectie eronder (DDT) begint in dat blauw en loopt over naar zwart (vloeiende overgangen).
+ * zacht over in het blauw; de dienstensectie eronder loopt in dat blauw verder.
  */
 export function GarageReviews({ titel = "Wat onze klanten zeggen" }: { titel?: string }) {
   if (garageReviews.length === 0) return null;

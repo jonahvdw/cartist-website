@@ -3,7 +3,7 @@
 import { Beeld } from "@/components/ui/Beeld";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { asset } from "@/lib/utils";
-import { Container, Knop } from "@/components/ui/basis";
+import { Container, Knop, Strepen } from "@/components/ui/basis";
 import { ScrollWijzer } from "@/components/ui/ScrollWijzer";
 import { IconBliksem, IconDiagnose, IconDruppel, IconHart, IconMensen, IconOog, IconSleutel } from "@/components/ui/Icons";
 
@@ -73,6 +73,7 @@ const Letters = ({ t }: { t: string }) =>
 const wacht = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 export function Samenvatting({
+  eyebrow,
   titel,
   intro,
   punten,
@@ -81,6 +82,8 @@ export function Samenvatting({
   iconen = STANDAARD_ICONEN,
   knoppen,
 }: {
+  /** Optioneel klein label boven de titel */
+  eyebrow?: string;
   titel: string;
   /** Eén zin, of meerdere regels onder elkaar */
   intro: string | string[];
@@ -402,6 +405,12 @@ export function Samenvatting({
         <Container>
           <div ref={vervaagRef}>
             <div data-reveal="" className="mx-auto max-w-4xl text-center">
+              {eyebrow && (
+                <p className="t-bovenlabel mb-4 flex items-center justify-center gap-3 text-tekst-2">
+                  <Strepen className="h-3.5 w-[17px] shrink-0" />
+                  {eyebrow}
+                </p>
+              )}
               <h2 className="t-h1 text-balance">{titel}</h2>
               {/* Meerdere zinnen: elk een eigen alinea met wat ruimte ertussen */}
               <div className="t-intro mx-auto mt-6 max-w-2xl space-y-2 text-tekst-2">

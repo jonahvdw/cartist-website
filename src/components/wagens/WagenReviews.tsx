@@ -1,14 +1,10 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { autoscoutScore, googleScore, type Review } from "@/data/review-basis";
 import { Container, Strepen } from "@/components/ui/basis";
 import { BronLogo, ReviewKaart, Sterren } from "@/components/sections/ReviewKaart";
-import { IconAttest, IconGlans, IconSchild, IconSleutel, IconWeg } from "@/components/ui/Icons";
-
-/** Icoon per USP, in de volgorde van het kwaliteitslabel (zoals in de aanbod-hero) */
-const ICONEN: ComponentType<{ className?: string }>[] = [IconSleutel, IconAttest, IconGlans, IconSchild, IconWeg];
 
 /** Eerst reviews over een aankoop, dan de algemene, dan die over onderhoud */
 const VOLGORDE = { aankoop: 0, algemeen: 1, onderhoud: 2 } as const;
@@ -16,49 +12,23 @@ const VOLGORDE = { aankoop: 0, algemeen: 1, onderhoud: 2 } as const;
 const PER_KEER = 8;
 
 /**
- * Reviews + USP's op de pagina van een wagen, op donkerblauw (zoals de reviews op de onderhoudpagina):
+ * Reviews op de pagina van een wagen, op donkerblauw (zoals de reviews op de onderhoudpagina):
  * - kop met de scores van Google en AutoScout24;
- * - raster van reviewkaarten in blauw glas, 8 per keer ("Meer laden");
- * - statement met een loopband van de USP-kaarten (zoals in de aanbod-hero).
+ * - raster van reviewkaarten in blauw glas, 8 per keer ("Meer laden"); daaronder "Minder tonen" (terug naar 8, of 3 op gsm).
  */
-export function WagenReviews({
-  reviews,
-  titel,
-  statement,
-  ondertitel,
-  usps,
-}: {
-  reviews: Review[];
-  titel: string;
-  statement: string;
-  ondertitel: string;
-  usps: string[];
-}) {
+export function WagenReviews({ reviews, titel }: { reviews: Review[]; titel: string }) {
   const [aantal, setAantal] = useState(PER_KEER);
   // Gsm: eerst maar 3 reviews (anders een erg lange lijst); na "Meer laden" alles wat geladen is
   const [uitgebreid, setUitgebreid] = useState(false);
+  const sectieRef = useRef<HTMLElement>(null);
   const gesorteerd = [...reviews].sort((a, b) => VOLGORDE[a.onderwerp] - VOLGORDE[b.onderwerp]);
   if (gesorteerd.length === 0) return null;
   const getoond = gesorteerd.slice(0, aantal);
-
-  const lijst = (sleutel: string) => (
-    <ul key={sleutel} className="wr-band-lijst flex shrink-0 gap-4 pr-4" aria-hidden={sleutel === "b" ? true : undefined}>
-      {usps.map((usp, i) => {
-        const Icoon = ICONEN[i % ICONEN.length];
-        return (
-          <li key={usp} className="aanbod-usp review-glas wr-usp">
-            <span className="aanbod-usp-icoon">
-              <Icoon className="size-5" />
-            </span>
-            {usp.replace(/\.$/, "")}
-          </li>
-        );
-      })}
-    </ul>
-  );
+  // Nog iets te tonen: meer reviews dan geladen, of (gsm) nog niet uitgeklapt
+  const meerMogelijk = aantal < gesorteerd.length || !uitgebreid;
 
   return (
-    <section aria-label="Reviews" className="garage-reviews relative isolate overflow-hidden pt-20 pb-16 text-white sm:pt-28 sm:pb-24">
+    <section ref={sectieRef} aria-label="Reviews" className="garage-reviews scroll-mt-20 relative isolate overflow-hidden pt-20 pb-16 text-white sm:pt-28 sm:pb-24">
       <Container>
         <p className="t-bovenlabel flex items-center gap-3 text-white/70">
           <Strepen className="h-3.5 w-[17px] shrink-0" />
@@ -91,43 +61,48 @@ export function WagenReviews({
             </li>
           ))}
         </ul>
-        {(aantal < gesorteerd.length || !uitgebreid) && (
-          <div className={cn("mt-8 flex justify-center", aantal >= gesorteerd.length && "sm:hidden")}>
-            <button
-              type="button"
-              onClick={() => {
-                // Gsm: eerst de al geladen reviews tonen; daarna (en op grotere schermen) telkens 8 extra
-                const gsm = window.matchMedia("(max-width: 639px)").matches;
-                if (gsm && !uitgebreid) setUitgebreid(true);
-                else setAantal((n) => n + PER_KEER);
-                setUitgebreid(true);
-              }}
-              className="t-knop cursor-pointer rounded-full bg-white px-6 py-3 text-black transition-transform hover:underline hover:underline-offset-4 active:translate-y-px"
-            >
-              Meer laden
-            </button>
+        {/* "Meer laden" (zolang er meer is) en daaronder, eens er meer getoond wordt, "Minder tonen" */}
+        {(meerMogelijk || uitgebreid) && (
+          <div className="mt-8 flex flex-col items-center gap-2">
+            {meerMogelijk && (
+              <button
+                type="button"
+                onClick={() => {
+                  // Gsm: eerst de al geladen reviews tonen; daarna (en op grotere schermen) telkens 8 extra
+                  const gsm = window.matchMedia("(max-width: 639px)").matches;
+                  if (gsm && !uitgebreid) setUitgebreid(true);
+                  else setAantal((n) => n + PER_KEER);
+                  setUitgebreid(true);
+                }}
+                className={cn(
+                  "t-knop cursor-pointer rounded-full bg-white px-6 py-3 text-black transition-transform hover:underline hover:underline-offset-4 active:translate-y-px",
+                  aantal >= gesorteerd.length && "sm:hidden",
+                )}
+              >
+                Meer laden
+              </button>
+            )}
+            {uitgebreid && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAantal(PER_KEER);
+                  setUitgebreid(false);
+                  // Terug naar het begin van de reviews (anders sta je plots ver onder de sectie)
+                  const stil = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  sectieRef.current?.scrollIntoView({ behavior: stil ? "auto" : "smooth", block: "start" });
+                }}
+                className="group/sec t-klein inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-[650] text-white"
+              >
+                <span className="underline decoration-1 underline-offset-4 group-hover/sec:decoration-2">Minder tonen</span>
+                <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover/sec:-translate-y-[3px]">
+                  ↑
+                </span>
+              </button>
+            )}
           </div>
         )}
-
-        {/* Statement */}
-        <p className="t-h2 mx-auto mt-20 max-w-3xl text-center text-balance sm:mt-24">
-          {statement}
-          <span className="mt-1 block text-white/70">{ondertitel}</span>
-        </p>
       </Container>
-
-      {/* Loopband met de USP's (stil bij "beperk beweging") */}
-      <ul className="sr-only">
-        {usps.map((u) => (
-          <li key={u}>{u}</li>
-        ))}
-      </ul>
-      <div className="wr-band mt-10 overflow-hidden" aria-hidden="true">
-        <div className="wr-band-baan flex w-max">
-          {lijst("a")}
-          {lijst("b")}
-        </div>
-      </div>
     </section>
   );
 }

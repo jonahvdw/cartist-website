@@ -109,17 +109,3 @@ export function wagenTitel(w: Wagen): string {
     .filter(Boolean)
     .join(" | ");
 }
-
-/** Gelijkaardige wagens: eerst dezelfde reeks, dan dichtst in prijs (als die gekend is). */
-export function gelijkaardigeWagens(w: Wagen, aantal = 3): Wagen[] {
-  return beschikbareWagens()
-    .filter((x) => x.slug !== w.slug)
-    .sort((a, b) => {
-      const reeksA = a.reeks === w.reeks ? 0 : 1;
-      const reeksB = b.reeks === w.reeks ? 0 : 1;
-      if (reeksA !== reeksB) return reeksA - reeksB;
-      if (w.prijs === undefined || a.prijs === undefined || b.prijs === undefined) return 0;
-      return Math.abs(a.prijs - w.prijs) - Math.abs(b.prijs - w.prijs);
-    })
-    .slice(0, aantal);
-}

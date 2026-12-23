@@ -4,14 +4,12 @@ import {
   onderhoudFaq,
   onderhoudHero,
   onderhoudOplossing,
-  onderhoudPijnpunt,
 } from "@/content/onderhoud";
 import { AlpinaHero } from "@/components/sections/AlpinaHero";
 import { FaqSectie } from "@/components/sections/FaqSectie";
 import { ContactSectie } from "@/components/sections/ContactSectie";
-import { Pijnpunt } from "@/components/sections/Pijnpunt";
 import { GarageReviews } from "@/components/sections/GarageReviews";
-import { DienstenAccordeon } from "@/components/sections/DienstenAccordeon";
+import { DienstenSlider } from "@/components/sections/DienstenSlider";
 import { Samenvatting } from "@/components/sections/Samenvatting";
 import { UspBanner } from "@/components/sections/UspBanner";
 
@@ -37,26 +35,15 @@ export default function OnderhoudPagina() {
       {/* ——— Reviews: enkel Google-reviews over de garage, als automatische banner in blauw glas ——— */}
       <GarageReviews />
 
-      {/* ——— Diensten: accordeon op het donkerblauw van de reviews (loopt naadloos over in de DDT-sectie) ——— */}
-      <DienstenAccordeon diensten={onderhoudDiensten} onderwerp="Onderhoud en herstellingen" />
-
-      {/* ——— Pijnpunt ——— */}
-      <Pijnpunt
-        titel={onderhoudPijnpunt.titel}
-        intro={<p>{onderhoudPijnpunt.intro}</p>}
-        punten={onderhoudPijnpunt.punten}
-        amplificatie={onderhoudPijnpunt.amplificatie}
-        variant="centraal"
-        className="ddt-overgang"
-        afbeelding={onderhoudPijnpunt.afbeelding}
-        slotTekst={onderhoudPijnpunt.amplificatie}
-      />
+      {/* ——— Diensten: slider over de volle breedte (foto als achtergrond, kaartjes met de volgende diensten) ——— */}
+      <DienstenSlider diensten={onderhoudDiensten} onderwerp="Onderhoud en herstellingen" />
 
       {/* ——— USP-banner (zoals op de homepagina boven "Om Cartist samen te vatten") ——— */}
-      <UspBanner />
+      <UspBanner zonderLijn />
 
       {/* ——— Oplossing: zelfde sectie als "Om Cartist samen te vatten" op de homepagina, met de copy van deze pagina ——— */}
       <Samenvatting
+        eyebrow={onderhoudOplossing.eyebrow}
         titel={onderhoudOplossing.titel}
         intro={onderhoudOplossing.tekst}
         punten={onderhoudOplossing.punten}

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { aanbodHero, aanbodNietGevonden, aanbodVerkocht } from "@/content/aanbod";
-import { beschikbareWagens, verkochteWagens } from "@/data/wagens";
-import { Container, Sectie } from "@/components/ui/basis";
-import { SectieKop } from "@/components/sections/Gedeeld";
+import { aanbodDroomwagen, aanbodHero, aanbodNietGevonden, aanbodVerkocht } from "@/content/aanbod";
+import { beschikbareWagens } from "@/data/wagens";
+import { Container } from "@/components/ui/basis";
 import { AanbodHero } from "@/components/sections/AanbodHero";
-import { Slider } from "@/components/sections/Slider";
 import { AanbodLijst } from "@/components/wagens/AanbodLijst";
 import { ContactSectie } from "@/components/sections/ContactSectie";
-import { VerkochtKaart } from "@/components/wagens/WagenKaart";
+import { VerkochtBand } from "@/components/wagens/VerkochtBand";
+import { DroomwagenSectie } from "@/components/wagens/DroomwagenSectie";
 
 export const metadata: Metadata = {
   title: "Aanbod tweedehands auto’s",
@@ -32,27 +31,11 @@ export default function AanbodPagina() {
         </Container>
       </section>
 
-      {/* ——— Verkochte wagens (zodra er echte verkochte wagens zijn) ——— */}
-      {verkochteWagens().length > 0 && (
-      <Sectie>
-        <Container>
-          <SectieKop
-            label="Verkocht"
-            titel={aanbodVerkocht.titel}
-            intro={aanbodVerkocht.tekst.map((zin) => (
-              <p key={zin}>{zin}</p>
-            ))}
-          />
-          <div data-reveal="" className="mt-10">
-            <Slider label="Verkochte wagens" itemKlasse="w-[78%] sm:w-[45%] lg:w-[24%]">
-              {verkochteWagens().map((w) => (
-                <VerkochtKaart key={w.slug} wagen={w} />
-              ))}
-            </Slider>
-          </div>
-        </Container>
-      </Sectie>
-      )}
+      {/* ——— Niet gevonden wat je zocht? Knop scrolt naar het formulier en kiest "Mijn droomwagen vinden" ——— */}
+      <DroomwagenSectie {...aanbodDroomwagen} />
+
+      {/* ——— Verkochte wagens: band met foto's en een rode "Verkocht"-banner ——— */}
+      <VerkochtBand titel={aanbodVerkocht.titel} tekst={aanbodVerkocht.tekst} />
 
       {/* ——— Niet gevonden? (uit de notities): contact via het klembord-formulier ——— */}
       <ContactSectie

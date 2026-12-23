@@ -1648,23 +1648,6 @@ main > .alpina-hero.vlak-donker:first-child {
       #0a1430 100%
     );
 }
-/*
- * Sectie onder de reviews ("Te vaak zien we nog DDT…"): begint in hetzelfde blauw als de onderrand van de reviews
- * en loopt zacht over in het zwart.
- */
-.ddt-overgang {
-  background: linear-gradient(
-    180deg,
-    #0a1430 0px,
-    #08112a 2.5rem,
-    #060c20 5rem,
-    #040816 8rem,
-    #02040b 11rem,
-    #010103 14rem,
-    #000 17rem
-  );
-}
-
 /* ============================================================
    AANBOD-HERO — beginbeeld + zoom uit de beeldreeks "Hero Aanbod" (canvas, frames per scroll),
    daarna het statement met de glazen blauwe USP-kaarten. Zie AanbodHero.tsx.
@@ -2311,29 +2294,12 @@ main > .ooh.vlak-donker:first-child {
 .ooh-schaduw-achter { left: 81.4%; }
 
 /* ============================================================
-   WAGENPAGINA — loopband met de USP-kaarten onder de reviews (WagenReviews.tsx).
-   De lijst staat er twee keer in; de band schuift één lijst op en begint dan naadloos opnieuw.
+   USP-kaart van de aanbod-hero, gewoon in een rij (niet absoluut geplaatst): aanbodband en wagenpagina
    ============================================================ */
-.wr-band {
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.wr-band-baan {
-  animation: wr-band 38s linear infinite;
-}
-.wr-band:hover .wr-band-baan {
-  animation-play-state: paused;
-}
-@keyframes wr-band {
-  to { translate: -50% 0; }
-}
-/* De USP-kaart van de aanbod-hero, hier gewoon in de rij (niet absoluut geplaatst) */
 .aanbod-usp.wr-usp {
   position: relative;
   visibility: visible;
   flex-shrink: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wr-band-baan { animation: none; }
 }
 
 /* ============================================================
@@ -2559,8 +2525,7 @@ main > .ooh.vlak-donker:first-child {
   .aanbod-band .aanbod-usp { width: min(21rem, calc(100vw - 2rem)); font-size: 0.875rem; padding: 0.7rem 0.9rem; }
 }
 
-/* Onderhoudpagina: diensten op het donkerblauw waarin de reviews eindigen (#0a1430); de DDT-sectie eronder
-   begint in datzelfde blauw en loopt over naar zwart. */
+/* Onderhoudpagina: diensten op het donkerblauw waarin de reviews eindigen (#0a1430). */
 .diensten-sectie {
   background:
     radial-gradient(ellipse 60% 50% at 50% 40%, rgb(50 79 155 / 0.3), transparent 70%),
@@ -2956,8 +2921,7 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
  * Achter de kaarten zit enkel een zacht verloop, dus vervagen geeft hetzelfde beeld, maar bij beweging moest de
  * browser de vervaging van elke kaart bij elk beeld opnieuw berekenen.
  */
-.review-scroller .review-glas,
-.wr-band .review-glas {
+.review-scroller .review-glas {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -2991,7 +2955,6 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   }
   .review-scroller,
   .review-scroller-compact,
-  .wr-band,
   .aanbod-band,
   .wagen-usp-band {
     -webkit-mask-image: none;
@@ -3065,4 +3028,104 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   font-weight: 750;
   font-stretch: 96%;
   letter-spacing: -0.03em;
+}
+
+/* ============================================================
+   VERKOCHTE WAGENS (aanbodpagina, onder de lijst): band van rechts naar links, zie VerkochtBand.tsx.
+   Zelfde donkerblauw als de onderrand van de lijst (#0a1430) en de bovenrand van het formulier eronder.
+   ============================================================ */
+.verkocht-sectie {
+  background: #0a1430;
+}
+.verkocht-scroller {
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+.verkocht-baan {
+  display: flex;
+  width: max-content;
+  animation: verkocht-band 70s linear infinite;
+  will-change: transform;
+}
+.verkocht-scroller:hover .verkocht-baan {
+  animation-play-state: paused;
+}
+.verkocht-lijst {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1rem;
+  padding-right: 1rem;
+}
+.verkocht-kaart {
+  position: relative;
+  flex-shrink: 0;
+  width: clamp(17rem, 30vw, 24rem);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 30px 50px -30px rgb(0 0 0 / 0.8);
+}
+/* Diagonale rode banner rechtsboven */
+.verkocht-lint {
+  position: absolute;
+  top: 1.6rem;
+  right: -3.1rem;
+  width: 12rem;
+  rotate: 45deg;
+  padding: 0.4rem 0;
+  background: var(--color-vermiljoen);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.6);
+}
+@keyframes verkocht-band {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verkocht-scroller { overflow-x: auto; mask-image: none; }
+  .verkocht-baan { animation: none; }
+  .verkocht-lijst[aria-hidden] { display: none; }
+}
+
+/* ============================================================
+   DIENSTEN-SLIDER (onderhoudpagina), zie DienstenSlider.tsx
+   ============================================================ */
+/* De actieve foto zoomt traag uit */
+.diensten-slider-zoom {
+  animation: diensten-zoom 9s ease-out both;
+}
+@keyframes diensten-zoom {
+  from { scale: 1.08; }
+  to { scale: 1; }
+}
+/* Tekst komt regel per regel binnen */
+.diensten-slider-tekst > * {
+  animation: diensten-tekst 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.diensten-slider-tekst > :nth-child(2) { animation-delay: 0.08s; }
+.diensten-slider-tekst > :nth-child(3) { animation-delay: 0.16s; }
+.diensten-slider-tekst > :nth-child(4) { animation-delay: 0.24s; }
+.diensten-slider-tekst > :nth-child(5) { animation-delay: 0.32s; }
+@keyframes diensten-tekst {
+  from { opacity: 0; translate: 0 18px; }
+}
+/* Voortgangsbalk tot de volgende dienst */
+.diensten-slider-voortgang {
+  animation: diensten-voortgang linear both;
+}
+.diensten-slider-voortgang.is-gepauzeerd { animation-play-state: paused; }
+@keyframes diensten-voortgang {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diensten-slider-zoom,
+  .diensten-slider-tekst > * { animation: none; }
+  .diensten-slider-voortgang { animation: none; transform: scaleX(0); }
 }

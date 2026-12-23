@@ -24,6 +24,15 @@ export const aanbodNietGevonden = {
   knop: { label: "Neem contact met ons op", href: "/contact/#formulier" },
 };
 
+/** Sectie onder de lijst, boven de verkochte wagens: knop scrolt naar het formulier en kiest "Mijn droomwagen vinden" */
+export const aanbodDroomwagen = {
+  titel: "Niet gevonden wat je zocht? Geen zorgen.",
+  tekst: "Neem contact met ons op en vertel waar je naar op zoek bent en wat je budget is. Wij zoeken voor jou de ideale wagen op maat van je wensen.",
+  ps: "PS: Ook voor een splinternieuwe BMW kun je bij ons terecht!",
+  knop: "Neem contact met ons op",
+  afbeelding: { src: "/images/droomwagen-bmw-cartist.jpg", alt: "BMW 2 Reeks Coupé voor de garage van Cartist" },
+};
+
 export const aanbodVerkocht = {
   titel: "Verkocht = Niet meer beschikbaar",
   tekst: [

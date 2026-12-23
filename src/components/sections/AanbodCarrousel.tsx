@@ -88,7 +88,7 @@ type Render = {
 
 const SNELLE_STAP = 2; // snelle laag: elk 2e frame (kleinere stapjes zolang de scherpe beelden laden)
 
-export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
+export function AanbodCarrousel({ wagens, eyebrow = "Ons aanbod" }: { wagens: Wagen[]; eyebrow?: string }) {
   const n = wagens.length;
   const lus = n >= 3;
 
@@ -714,7 +714,7 @@ export function AanbodCarrousel({ wagens }: { wagens: Wagen[] }) {
         <Container className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-10 text-center lg:pt-14">
           <p className="t-bovenlabel flex items-center justify-center gap-3 text-link">
             <Strepen className="h-3.5 w-[17px] shrink-0" />
-            Ons aanbod
+            {eyebrow}
           </p>
           <h2 className="t-h2 mt-3 text-balance hyphens-auto">Tweedehandswagens in de spotlight</h2>
         </Container>
