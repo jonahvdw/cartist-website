@@ -320,7 +320,7 @@ html[data-js]:not([data-reveal-actief]) [data-reveal]:not([data-zichtbaar]) {
 }
 
 /*
- * Kadrering: op gsm staat de wagen in het midden. Vanaf desktop zoomt de foto in vanaf linksonder, zodat de
+ * Kadrering: op gsm en tablet staat de wagen in het midden. Vanaf desktop (liggend) zoomt de foto in vanaf linksonder, zodat de
  * wagen (in de foto rond 34–74 % breed, 45–81 % hoog) rechts van de tekst en boven de reviews staat.
  */
 /* Lage desktopschermen (bv. laptop): alles compacter, zodat de hero het scherm vult en de reviews onderaan meteen
@@ -338,7 +338,14 @@ html[data-js]:not([data-reveal-actief]) [data-reveal]:not([data-zichtbaar]) {
   .fhero-beeld {
     object-position: 0% 100%;
     transform-origin: 0% 100%;
-    scale: 1.15; /* evenwicht: de BMW mooi rechts, zonder de foto (2048 px) zichtbaar uit te vergroten */
+    scale: 1.15; /* evenwicht: de BMW mooi rechts, zonder de foto zichtbaar uit te vergroten */
+  }
+}
+/* Staande schermen krijgen een eigen uitsnede (9:16 of 4:5, zie HERO_UITSNEDEN in HomeHero.tsx) met de wagen centraal */
+@media (max-aspect-ratio: 1/1) {
+  .fhero-beeld {
+    object-position: 52% 50%;
+    scale: none;
   }
 }
 

@@ -25,6 +25,11 @@ import { Teller } from "./Teller";
 const vertraging = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 /** Tellers starten samen met het inkomen van hun kaart (hs-chip start 200 ms + 260 ms + i·120 ms na de intro) */
 const TELLER_START = 460;
+/** Staande uitsnedes: 9:16 op gsm, 4:5 op elk ander staand scherm (tablet). Liggend: de brede foto. Kadrering: "fhero-beeld" in globals.css */
+const HERO_UITSNEDEN = [
+  { media: "(max-width: 639px) and (orientation: portrait)", src: asset("/images/hero/bmw-alpina-cartist-9x16.webp") },
+  { media: "(max-aspect-ratio: 1/1)", src: asset("/images/hero/bmw-alpina-cartist-4x5.webp") },
+];
 const iconen = { klok: IconKlok, weg: IconWeg, ster: IconSter };
 
 export function HomeHero() {
@@ -38,12 +43,13 @@ export function HomeHero() {
       {/* ——— Achtergrond: foto + verlopen voor de leesbaarheid ——— */}
       <div className="hs hs-foto absolute inset-0 -z-10">
         <Beeld
-          src={asset("/images/hero/bmw-alpina-2048.webp")}
+          src={asset("/images/hero/bmw-alpina-cartist.webp")}
+          bronnen={HERO_UITSNEDEN}
           alt={homeHeroFoto.alt}
           fill
           priority
           sizes="100vw"
-          // Licht ingezoomd vanaf linksonder: de wagen schuift naar rechts, weg van de tekst
+          // Liggend desktopscherm: licht ingezoomd vanaf linksonder, de wagen schuift naar rechts, weg van de tekst
           className="fhero-beeld object-cover"
         />
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/5 max-lg:via-black/55 max-lg:to-black/40" />

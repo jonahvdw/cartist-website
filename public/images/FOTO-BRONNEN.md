@@ -16,7 +16,7 @@ Vervang ze door eigen foto's voor de site online gaat.
 
 | Bestand | Bron |
 |---|---|
-| hero/bmw-alpina-2048.webp (volle resolutie) | `Beeldmateriaal/Divers beeldmateriaal/BMW-Alpina.jpg` — aangepaste versie (nummerplaat vervaagd, watermerk weg) van een foto van **Alexander Van Boekholdt** (vermeld op de hero) |
+| hero/bmw-alpina-cartist.webp (liggend), -4x5.webp (staande tablet), -9x16.webp (gsm) | `Beeldmateriaal/Divers beeldmateriaal/Hero Homepage/BMW-Alpina-Cartist-{4K,4x5,9x16}.jpg` — aangepaste versies (Cartist-nummerplaat, watermerk weg) van een foto van **Alexander Van Boekholdt** |
 | cartist/steven-werkplaats-1400.webp | `Beeldmateriaal/Divers beeldmateriaal/898864610_…_n.jpeg` |
 | cartist/garage-binnen-1080.webp | `Beeldmateriaal/Divers beeldmateriaal/567473938_…_n.jpg` |
 | cartist/steven-isolde-gezin-1100.webp | `Beeldmateriaal/Steven & Isolde/902601357_…_n.jpeg` |

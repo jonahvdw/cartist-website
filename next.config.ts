@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
   images: {
     loader: "custom",
     loaderFile: "./src/lib/beeld-loader.ts",
-    deviceSizes: [640, 828, 1080, 1280, 1600, 2048],
+    deviceSizes: [640, 828, 1080, 1280, 1600, 2048, 2560],
     imageSizes: [128, 256, 384],
   },
   turbopack: {

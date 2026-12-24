@@ -34,7 +34,7 @@ const lijstPad = join(wortel, "src/lib/beelden.json");
 const avifPad = join(wortel, "src/lib/beelden-avif.json");
 
 /** Zelfde breedtes als deviceSizes + imageSizes in next.config.ts */
-export const BREEDTES = [128, 256, 384, 640, 828, 1080, 1280, 1600, 2048];
+export const BREEDTES = [128, 256, 384, 640, 828, 1080, 1280, 1600, 2048, 2560];
 
 const OVERSLAAN = [/\/wagens\/[^/]+\/hero\//, /\/draai\//, /\/aanbod-hero\//, /\/emblemen\//, /\/over-ons-hero\//];
 const BEELD = /\.(jpe?g|png|webp)$/i;
