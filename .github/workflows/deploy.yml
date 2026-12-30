@@ -59,8 +59,8 @@ jobs:
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           NEXT_PUBLIC_FORM_ENDPOINT: ${{ vars.NEXT_PUBLIC_FORM_ENDPOINT }}
           # Op GitHub instellen onder Settings → Secrets and variables → Actions → Variables (zie .env.example).
-          # Zonder NEXT_PUBLIC_SITE_URL blijft de site een testsite (niet vindbaar in Google).
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          # Bewust leeg: GitHub Pages blijft een testsite (niet vindbaar in Google). De echte site: zie taak "server".
+          NEXT_PUBLIC_SITE_URL: ""
           NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
           NEXT_PUBLIC_META_PIXEL_ID: ${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
           # Adres van de CMS-Worker (zie cms-worker/README.md); leeg = /beheer/ meldt dat het CMS niet gekoppeld is
