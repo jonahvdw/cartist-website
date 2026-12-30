@@ -14,7 +14,7 @@ export const overOnsVerhaal = {
 };
 
 export const overOnsOvergang = {
-  titel: "Car + Artist…",
+  titel: "CARTIST",
   alineas: [
     "Want auto’s zijn geen nummer - en onze klanten zeker niet.",
     "Zo zit er vakmanschap van in de kleinste bout tot in de grootste bumper.",

@@ -5,6 +5,7 @@ import { overOnsContact, overOnsOvergang, overOnsVerhaal } from "@/content/overo
 import { asset } from "@/lib/utils";
 import { Container, Sectie, Strepen } from "@/components/ui/basis";
 import { IconKlok, IconSter, IconWeg } from "@/components/ui/Icons";
+import { ArtistInKleur } from "@/components/ui/ArtistInKleur";
 import { SectieKop } from "@/components/sections/Gedeeld";
 import { OverOnsHero } from "@/components/sections/OverOnsHero";
 import { stagger } from "@/lib/motion";
@@ -106,14 +107,14 @@ export default function OverOnsPagina() {
         </Container>
       </section>
 
-      {/* ——— Car + Artist: Steven en Isolde ———
+      {/* ——— CARTIST (in kleur, zoals in de hero van de homepagina): Steven en Isolde ———
            Gsm: label + titel, foto, tekst en de kaarten van Steven en Isolde onder elkaar.
            Desktop: foto links, label, titel, tekst en kaarten rechts (verticaal gecentreerd). */}
       <Sectie className="bg-white pt-10 sm:pt-12 lg:pt-14">
         <Container className="grid gap-y-8 lg:grid-cols-12 lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-16 lg:gap-y-0">
           <SectieKop
             label="Wie zijn wij"
-            titel={overOnsOvergang.titel}
+            titel={<ArtistInKleur woord={overOnsOvergang.titel} />}
             className="lg:col-span-7 lg:col-start-6 lg:row-start-2"
           />
           <figure
