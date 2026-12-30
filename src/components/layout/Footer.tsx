@@ -199,17 +199,20 @@ export function Footer() {
           </p>
         </Container>
         <Container className="pb-6 text-xs text-white/60 lg:text-center">
-          <p>
-            Built by{" "}
-            <a
-              href="https://www.2bee.be/"
-              target="_blank"
-              rel="noopener"
-              className="inline-block py-1 underline underline-offset-4 transition-colors hover:text-white"
-            >
-              2Bee
-            </a>
-          </p>
+          <p>Built by:</p>
+          {/* Logo-animatie van 2Bee, loopt eindeloos (de lus zit in de SVG); stilstaand bij "beperk beweging" */}
+          <a
+            href="https://www.2bee.be/"
+            target="_blank"
+            rel="noopener"
+            aria-label="2Bee (opent in een nieuw tabblad)"
+            className="mt-1 inline-block transition-opacity hover:opacity-80"
+          >
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcSet={asset("/logo/2bee-stil.svg")} />
+              <img src={asset("/logo/2bee-animatie.svg")} alt="" width={1449} height={445} className="h-auto w-18" draggable={false} />
+            </picture>
+          </a>
         </Container>
       </div>
     </footer>
