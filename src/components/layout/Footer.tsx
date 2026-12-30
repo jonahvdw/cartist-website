@@ -3,19 +3,24 @@ import { navigatie, site } from "@/content/site";
 import { autoscoutScore, googleScore, reviews } from "@/data/reviews";
 import { asset } from "@/lib/utils";
 import { Container, Strepen } from "@/components/ui/basis";
-import { IconLocatie, IconMail, IconSter, IconTelefoon } from "@/components/ui/Icons";
+import { IconFacebook, IconInstagram, IconLocatie, IconMail, IconSter, IconTelefoon } from "@/components/ui/Icons";
 import { Logo } from "./Logo";
 import { CookieInstellingenKnop } from "./CookieInstellingenKnop";
 
 /**
  * FOOTER — zwart (zoals het menu), in de stijl van de homepagina:
  * - onderaan de lijn in de Cartist-kleuren, waar af en toe de witte wagen uit het logo overheen rijdt;
- * - logo met baseline en reviewbadges (Google en AutoScout24), menu, en contactkaarten (zoals bij het formulier).
+ * - logo met baseline, reviewbadges (Google en AutoScout24) en sociale media, menu, en contactkaarten (zoals bij het formulier).
  */
 /** Google Maps: route vanaf de huidige locatie van de bezoeker naar de garage */
 const ROUTE = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${site.bedrijf}, ${site.adres.join(", ")}`)}`;
 
 const aantalAutoscout = reviews.filter((r) => r.bron === "autoscout").length;
+
+const SOCIAL = [
+  { naam: "Instagram", href: site.social.instagram, Icoon: IconInstagram },
+  { naam: "Facebook", href: site.social.facebook, Icoon: IconFacebook },
+];
 
 /** Badge met logo, score en aantal reviews */
 function ReviewBadge({ logo, score, tekst }: { logo: string; score: string; tekst: string }) {
@@ -54,6 +59,22 @@ export function Footer() {
               <li>
                 <ReviewBadge logo="/logo/autoscout24.webp" score={autoscoutScore.score} tekst={`${aantalAutoscout} reviews op AutoScout24`} />
               </li>
+            </ul>
+            {/* Sociale media */}
+            <ul className="mt-6 flex gap-3">
+              {SOCIAL.map(({ naam, href, Icoon }) => (
+                <li key={naam}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Cartist op ${naam} (opent in een nieuw tabblad)`}
+                    className="inline-flex size-11 items-center justify-center rounded-full border border-white/12 bg-white/5 text-white transition-colors hover:border-white/30 hover:bg-white/15"
+                  >
+                    <Icoon className="size-5" />
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -175,6 +196,19 @@ export function Footer() {
           <p className="flex items-center gap-3 lg:justify-end">
             <Strepen className="h-4 w-5" />
             Gespecialiseerd in BMW &amp; Mini
+          </p>
+        </Container>
+        <Container className="pb-6 text-xs text-white/60 lg:text-center">
+          <p>
+            Built by{" "}
+            <a
+              href="https://www.2bee.be/"
+              target="_blank"
+              rel="noopener"
+              className="inline-block py-1 underline underline-offset-4 transition-colors hover:text-white"
+            >
+              2Bee
+            </a>
           </p>
         </Container>
       </div>

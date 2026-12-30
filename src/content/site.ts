@@ -11,6 +11,10 @@ export const site = {
   /** Ondernemingsnummer (= btw-nummer) */
   btw: "BE 0649.616.720",
   openingsuren: "",
+  social: {
+    instagram: "https://www.instagram.com/cartist.be/",
+    facebook: "https://www.facebook.com/profile.php?id=100045327679230&locale=nl_BE",
+  },
 };
 
 export const navigatie = [

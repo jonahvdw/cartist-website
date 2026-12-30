@@ -63,7 +63,7 @@ export function WagenKaart({ wagen, priority = false }: { wagen: Wagen; priority
 }
 
 /**
- * Kaart van een wagen op de aanbodpagina: blauw glas, afgerond (op de donkerblauwe achtergrond van het aanbod).
+ * Kaart van een wagen op de aanbodpagina: wit glas met donkere tekst, afgerond (op de donkerblauwe achtergrond van het aanbod).
  * Foto bovenaan, prijs, naam, brandstof en transmissie, een rij met kilometerstand, bouwjaar en garantie,
  * en rechtsonder een ronde knop naar de wagen. De hele kaart is klikbaar.
  */
@@ -81,9 +81,9 @@ export function AanbodKaart({ wagen, priority = false }: { wagen: Wagen; priorit
     <Link
       href={`/aanbod/${wagen.slug}/`}
       aria-label={`Bekijk de ${naam}`}
-      className="aanbod-kaart review-glas group flex h-full flex-col rounded-3xl p-2 text-white"
+      className="aanbod-kaart group flex h-full flex-col rounded-3xl p-2 text-black"
     >
-      <div className="relative aspect-[16/10] overflow-hidden rounded-[1.1rem] bg-black/30">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[1.1rem] bg-papier">
         <Beeld
           src={asset(foto.src)}
           alt={foto.alt}
@@ -104,29 +104,29 @@ export function AanbodKaart({ wagen, priority = false }: { wagen: Wagen; priorit
             <p className="font-display text-xl leading-8 font-[650]">Prijs op aanvraag</p>
           )}
           {wagen.prijsNieuw && (
-            <p className="t-klein text-white/55">
+            <p className="t-klein text-tekst-2">
               <span className="sr-only">Nieuwprijs: </span>
               <s>{formatPrijs(wagen.prijsNieuw)}</s>
             </p>
           )}
         </div>
         <h3 className="mt-1 font-display text-lg leading-6 font-[650]">{naam}</h3>
-        {onder && <p className="t-klein mt-1 text-white/60">{onder}</p>}
+        {onder && <p className="t-klein mt-1 text-tekst-2">{onder}</p>}
 
         {/* Vult op, zodat de onderste rij in elke kaart even laag staat */}
         <div className="min-h-5 flex-1" />
-        <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-4">
-          <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] leading-5 text-white/75">
+        <div className="flex items-center justify-between gap-3 border-t border-black/12 pt-4">
+          <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] leading-5 text-tekst-2">
             {kenmerken.map(({ Icoon, tekst }) => (
               <li key={tekst} className="flex items-center gap-1.5 whitespace-nowrap">
-                <Icoon className="size-4 shrink-0 text-cyaan" />
+                <Icoon className="size-4 shrink-0 text-kobalt" />
                 {tekst}
               </li>
             ))}
           </ul>
           <span
             aria-hidden="true"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-black transition-transform duration-300 group-hover:rotate-45 group-focus-visible:rotate-45"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-black text-white transition-transform duration-300 group-hover:rotate-45 group-focus-visible:rotate-45"
           >
             <IconPijlSchuin className="size-[1.125rem]" />
           </span>

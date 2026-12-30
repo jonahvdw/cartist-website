@@ -50,7 +50,8 @@ const DIT_JAAR = new Date().getFullYear();
  * - zoekbalk over de volle breedte (merk, model, brandstof, opties, …);
  * - Automerk, Carrosserie, Brandstof en Transmissie: meerkeuze (aanvinken);
  * - Kilometers en Bouwjaar (eerste inschrijving): schuifregelaar "tussen … en …".
- * Elke filter opent een glazen paneel. Wagens zonder een gegeven vallen pas weg als je op dat gegeven filtert.
+ * Alles zit in één glazen filterbalk; op gsm klappen de filters open met de knop "Filters". Elke filter opent een
+ * paneel. Onder de balk: het aantal wagens, de gekozen filters als labels (klik = weg) en de sortering. Wagens zonder een gegeven vallen pas weg als je op dat gegeven filtert.
  */
 export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
   const id = useId();
@@ -63,6 +64,8 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
   });
   const [sortering, setSortering] = useState<Sortering>("standaard");
   const [open, setOpen] = useState<string | null>(null);
+  // Enkel op gsm: zijn de filters uitgeklapt?
+  const [uitgeklapt, setUitgeklapt] = useState(false);
 
   // Mogelijke waarden uit het aanbod
   const keuzes = useMemo(() => {
@@ -175,10 +178,45 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
     };
   }, [open]);
 
+  // Gekozen filters als labels onder de balk
+  const labels: { sleutel: string; tekst: string; weg: () => void }[] = [
+    ...(Object.keys(gekozen) as Keuzeveld[]).flatMap((veld) =>
+      gekozen[veld].map((o) => ({
+        sleutel: `${veld}-${o}`,
+        tekst: o,
+        weg: () =>
+          setGekozen((g) => ({ ...g, [veld]: g[veld].filter((x) => x !== o) })),
+      })),
+    ),
+    ...(kmActief
+      ? [
+          {
+            sleutel: "km",
+            tekst: `${formatKm(km[0])} – ${formatKm(km[1])} km`,
+            weg: () => setKm([0, kmMax]),
+          },
+        ]
+      : []),
+    ...(jaarActief
+      ? [
+          {
+            sleutel: "jaar",
+            tekst: `${jaar[0]} – ${jaar[1]}`,
+            weg: () => setJaar([jaarMin, DIT_JAAR]),
+          },
+        ]
+      : []),
+  ];
+  const aantalTekst = `${resultaat.length} ${resultaat.length === 1 ? "wagen" : "wagens"}`;
+
   const wissel = (sleutel: string) =>
     setOpen((o) => (o === sleutel ? null : sleutel));
 
-  const meerkeuze = (veld: Keuzeveld, label: string) => {
+  const meerkeuze = (
+    veld: Keuzeveld,
+    label: string,
+    uitlijning?: Uitlijning,
+  ) => {
     const lijst = gekozen[veld];
     const zet = (nieuw: string[]) =>
       setGekozen((g) => ({ ...g, [veld]: nieuw }));
@@ -196,6 +234,9 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
         open={open === veld}
         onToggle={() => wissel(veld)}
         onWis={() => zet([])}
+        onSluit={() => setOpen(null)}
+        aantalTekst={aantalTekst}
+        uitlijning={uitlijning}
       >
         {keuzes[veld].length === 0 ? (
           <p className="t-klein px-2.5 py-2 text-white/60">
@@ -242,103 +283,160 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
 
   return (
     <div>
-      {/* Zoekbalk over de volle breedte */}
-      <label htmlFor={`${id}-zoek`} className="sr-only">
-        Zoek in ons aanbod
-      </label>
-      <div className="relative">
-        <IconLoep className="pointer-events-none absolute top-1/2 left-5 z-[1] size-6 -translate-y-1/2 text-white/70 sm:left-6" />
-        <input
-          id={`${id}-zoek`}
-          type="search"
-          value={zoek}
-          onChange={(e) => setZoek(e.target.value)}
-          placeholder="Zoek op merk, model of uitrusting …"
-          autoComplete="off"
-          className="aanbod-zoek w-full rounded-full py-4 pr-14 pl-14 text-base text-white placeholder:text-white/55 focus:outline-none sm:py-5 sm:pl-16 sm:text-lg"
-        />
-        {zoek && (
+      {/* Filterbalk: zoeken bovenaan, filters eronder */}
+      <div ref={filtersRef} className="aanbod-filterbalk relative z-20 rounded-3xl p-2">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <label htmlFor={`${id}-zoek`} className="sr-only">
+              Zoek in ons aanbod
+            </label>
+            <IconLoep className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-white/60" />
+            <input
+              id={`${id}-zoek`}
+              type="search"
+              value={zoek}
+              onChange={(e) => setZoek(e.target.value)}
+              placeholder="Zoek je wagen"
+              autoComplete="off"
+              className="aanbod-zoek h-14 w-full rounded-2xl pr-12 pl-12 text-base text-ellipsis text-white placeholder:text-white/60 focus:outline-none"
+            />
+            {zoek && (
+              <button
+                type="button"
+                onClick={() => setZoek("")}
+                aria-label="Zoekterm wissen"
+                className="absolute top-1/2 right-2.5 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <IconKruis className="size-4" />
+              </button>
+            )}
+          </div>
+          {/* Gsm: filters in- en uitklappen */}
           <button
             type="button"
-            onClick={() => setZoek("")}
-            aria-label="Zoekterm wissen"
-            className="absolute top-1/2 right-4 z-[1] inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+            onClick={() => {
+              setUitgeklapt((u) => !u);
+              setOpen(null);
+            }}
+            aria-expanded={uitgeklapt}
+            aria-controls={`${id}-filters`}
+            className="t-klein inline-flex h-14 shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 font-[650] text-black sm:hidden"
           >
-            <IconKruis className="size-5" />
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-4">
+              <path
+                d="M3 7h10M19 7h2M3 17h2M11 17h10"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="16" cy="7" r="2.5" stroke="currentColor" strokeWidth="2" />
+              <circle cx="8" cy="17" r="2.5" stroke="currentColor" strokeWidth="2" />
+            </svg>
+            Filters
+            {labels.length > 0 && (
+              <span className="inline-flex size-5 items-center justify-center rounded-full bg-kobalt text-xs text-white">
+                {labels.length}
+              </span>
+            )}
           </button>
-        )}
+        </div>
+
+        <div
+          id={`${id}-filters`}
+          className={cn(
+            "mt-2 border-t border-white/12 pt-2 sm:grid sm:grid-cols-3 sm:gap-1 lg:grid-cols-6",
+            !uitgeklapt && "hidden",
+          )}
+        >
+          {meerkeuze("merk", "Automerk")}
+          {meerkeuze("carrosserie", "Carrosserie")}
+          {meerkeuze("brandstof", "Brandstof", "rechts-tablet")}
+          {meerkeuze("transmissie", "Transmissie")}
+
+          <Filter
+            sleutel="km"
+            label="Kilometers"
+            waarde={
+              kmActief
+                ? `${formatKm(km[0])} – ${formatKm(km[1])} km`
+                : undefined
+            }
+            open={open === "km"}
+            onToggle={() => wissel("km")}
+            onWis={() => setKm([0, kmMax])}
+            onSluit={() => setOpen(null)}
+            aantalTekst={aantalTekst}
+            uitlijning="rechts"
+          >
+            <Schuif
+              label="Kilometerstand"
+              min={0}
+              max={kmMax}
+              stap={KM_STAP}
+              waarde={km}
+              onChange={setKm}
+              toon={(v) => `${formatKm(v)} km`}
+            />
+          </Filter>
+
+          <Filter
+            sleutel="jaar"
+            label="Bouwjaar"
+            waarde={jaarActief ? `${jaar[0]} – ${jaar[1]}` : undefined}
+            open={open === "jaar"}
+            onToggle={() => wissel("jaar")}
+            onWis={() => setJaar([jaarMin, DIT_JAAR])}
+            onSluit={() => setOpen(null)}
+            aantalTekst={aantalTekst}
+            uitlijning="rechts"
+          >
+            <Schuif
+              label="Eerste inschrijving"
+              min={jaarMin}
+              max={DIT_JAAR}
+              stap={1}
+              waarde={jaar}
+              onChange={setJaar}
+              toon={String}
+            />
+          </Filter>
+        </div>
       </div>
 
-      {/* Filters */}
-      <div
-        ref={filtersRef}
-        className="relative mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6"
-      >
-        {meerkeuze("merk", "Automerk")}
-        {meerkeuze("carrosserie", "Carrosserie")}
-        {meerkeuze("brandstof", "Brandstof")}
-        {meerkeuze("transmissie", "Transmissie")}
-
-        <Filter
-          sleutel="km"
-          label="Kilometers"
-          waarde={
-            kmActief ? `${formatKm(km[0])} – ${formatKm(km[1])} km` : undefined
-          }
-          open={open === "km"}
-          onToggle={() => wissel("km")}
-          onWis={() => setKm([0, kmMax])}
-          rechts
-        >
-          <Schuif
-            label="Kilometerstand"
-            min={0}
-            max={kmMax}
-            stap={KM_STAP}
-            waarde={km}
-            onChange={setKm}
-            toon={(v) => `${formatKm(v)} km`}
-          />
-        </Filter>
-
-        <Filter
-          sleutel="jaar"
-          label="Bouwjaar"
-          waarde={jaarActief ? `${jaar[0]} – ${jaar[1]}` : undefined}
-          open={open === "jaar"}
-          onToggle={() => wissel("jaar")}
-          onWis={() => setJaar([jaarMin, DIT_JAAR])}
-          rechts
-        >
-          <Schuif
-            label="Eerste inschrijving"
-            min={jaarMin}
-            max={DIT_JAAR}
-            stap={1}
-            waarde={jaar}
-            onChange={setJaar}
-            toon={String}
-          />
-        </Filter>
-      </div>
-
-      {/* Filters wissen en sorteren */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={wis}
-          disabled={!filtersActief}
-          className="aanbod-keuze t-klein inline-flex cursor-pointer items-center gap-2 rounded-full py-2.5 pr-4 pl-3 font-[650] text-white disabled:cursor-default disabled:opacity-45"
-        >
-          <IconKruis className="size-4" />
-          Filters wissen
-        </button>
-        <label>
+      {/* Aantal wagens, gekozen filters en sortering */}
+      <div className="mt-5 flex items-start justify-between gap-4">
+        <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
+          <p aria-live="polite" className="mr-2 font-[650] text-white">
+            {aantalTekst}
+          </p>
+          {labels.map((l) => (
+            <button
+              key={l.sleutel}
+              type="button"
+              onClick={l.weg}
+              aria-label={`Filter ${l.tekst} verwijderen`}
+              className="t-klein inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 py-1.5 pr-2.5 pl-3.5 text-white transition-colors hover:border-white/40 hover:bg-white/20"
+            >
+              {l.tekst}
+              <IconKruis className="size-3.5 text-white/70" />
+            </button>
+          ))}
+          {filtersActief && (
+            <button
+              type="button"
+              onClick={wis}
+              className="t-klein cursor-pointer px-2 py-1.5 text-white/75 underline underline-offset-4 hover:text-white"
+            >
+              Alles wissen
+            </button>
+          )}
+        </div>
+        <label className="relative shrink-0">
           <span className="sr-only">Sorteer op</span>
           <select
             value={sortering}
             onChange={(e) => setSortering(e.target.value as Sortering)}
-            className="aanbod-keuze aanbod-sorteer t-klein cursor-pointer appearance-none rounded-full py-2.5 pr-10 pl-4 font-[650] text-white focus:outline-none [&>option]:text-black"
+            className="aanbod-keuze t-klein h-11 cursor-pointer appearance-none rounded-full pr-10 pl-4 font-[650] text-white focus:outline-none [&>option]:text-black"
           >
             <option value="standaard">Sorteer</option>
             {sorteringen.map(([waarde, tekst]) => (
@@ -347,6 +445,7 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
               </option>
             ))}
           </select>
+          <Pijltje className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-white/70" />
         </label>
       </div>
 
@@ -376,9 +475,31 @@ export function AanbodLijst({ wagens }: { wagens: Wagen[] }) {
   );
 }
 
+/** Kant waarmee het paneel onder de knop uitlijnt (zodat het nooit buiten het scherm valt) */
+type Uitlijning = "links" | "rechts" | "rechts-tablet";
+
+function Pijltje({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={cn("size-4 shrink-0", className)}
+    >
+      <path
+        d="M6 9l6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /**
- * Eén filterknop met een glazen paneel eronder. Op gsm is het paneel zo breed als alle filters samen;
- * vanaf tablet hangt het onder de knop (rechts uitgelijnd voor de filters aan de rechterkant).
+ * Eén filter in de balk. Op gsm klapt het paneel open onder de knop (accordeon);
+ * vanaf tablet zweeft het onder de balk.
  */
 function Filter({
   sleutel,
@@ -387,7 +508,9 @@ function Filter({
   open,
   onToggle,
   onWis,
-  rechts = false,
+  onSluit,
+  aantalTekst,
+  uitlijning = "links",
   children,
 }: {
   sleutel: string;
@@ -396,47 +519,44 @@ function Filter({
   open: boolean;
   onToggle: () => void;
   onWis: () => void;
-  rechts?: boolean;
+  onSluit: () => void;
+  aantalTekst: string;
+  uitlijning?: Uitlijning;
   children: ReactNode;
 }) {
   const paneelId = `filter-${sleutel}`;
   return (
-    <div className="sm:relative">
+    <div className="aanbod-filter relative">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        aria-controls={paneelId}
+        aria-controls={open ? paneelId : undefined}
         className={cn(
-          "aanbod-keuze flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-4 py-3 text-left text-white",
-          (open || waarde) && "is-actief",
+          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-left text-white transition-colors hover:bg-white/8",
+          open && "bg-white/12",
         )}
       >
         <span className="min-w-0">
-          <span className="block text-[0.6875rem] leading-4 font-[650] tracking-[0.08em] text-white/60 uppercase">
+          <span className="block text-[0.8125rem] leading-5 text-white/65">
             {label}
           </span>
-          <span className="t-klein block truncate font-[650]">
-            {waarde ?? "Alle"}
+          <span className="flex items-center gap-2 leading-6 font-[650]">
+            {waarde && (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-cyaan"
+              />
+            )}
+            <span className="truncate">{waarde ?? "Alle"}</span>
           </span>
         </span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
+        <Pijltje
           className={cn(
-            "size-4 shrink-0 transition-transform",
+            "text-white/60 transition-transform",
             open && "rotate-180",
           )}
-        >
-          <path
-            d="M6 9l6 6 6-6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        />
       </button>
       {open && (
         <div
@@ -444,20 +564,31 @@ function Filter({
           role="group"
           aria-label={label}
           className={cn(
-            "aanbod-paneel absolute top-full right-0 left-0 z-20 mt-2 rounded-2xl p-3 text-white sm:w-80",
-            rechts ? "sm:right-0 sm:left-auto" : "sm:right-auto",
+            "aanbod-paneel z-20 my-2 rounded-2xl p-3 text-white sm:absolute sm:top-full sm:my-0 sm:mt-4 sm:w-80",
+            uitlijning === "links" && "sm:left-0",
+            uitlijning === "rechts" && "sm:right-0",
+            uitlijning === "rechts-tablet" &&
+              "sm:right-0 lg:right-auto lg:left-0",
           )}
         >
-          {children}
-          {waarde && (
+          <div className="max-h-72 overflow-y-auto">{children}</div>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/12 pt-3">
             <button
               type="button"
               onClick={onWis}
-              className="t-klein mt-2 ml-2.5 cursor-pointer font-[650] text-white/80 underline underline-offset-4 hover:text-white"
+              disabled={!waarde}
+              className="t-klein cursor-pointer px-2.5 py-2 text-white/80 underline underline-offset-4 hover:text-white disabled:cursor-default disabled:no-underline disabled:opacity-45"
             >
-              Wis {label.toLowerCase()}
+              Wissen
             </button>
-          )}
+            <button
+              type="button"
+              onClick={onSluit}
+              className="t-klein cursor-pointer rounded-full bg-white px-4 py-2 font-[650] text-black transition-colors hover:bg-white/85"
+            >
+              Toon {aantalTekst}
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -237,3 +237,21 @@ export function IconMail({ className = "size-5" }: IconProps) {
     </svg>
   );
 }
+
+export function IconInstagram({ className = "size-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2" />
+      <circle cx="17" cy="7" r="1.25" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IconFacebook({ className = "size-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M13.5 22v-8.5h2.9l.5-3.5h-3.4V7.8c0-1 .4-1.8 1.9-1.8H17V2.9c-.3 0-1.3-.1-2.4-.1-2.7 0-4.6 1.6-4.6 4.7V10H7v3.5h3V22h3.5z" />
+    </svg>
+  );
+}

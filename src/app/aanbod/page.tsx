@@ -27,7 +27,7 @@ export default function AanbodPagina() {
         statement={aanbodHero.statement}
       />
 
-      {/* ——— Wagens + filters: glazen blauwe kaarten op donkerblauw (loopt over uit het zwart van de hero) ——— */}
+      {/* ——— Wagens + filters: kaarten in wit glas op donkerblauw (loopt over uit het zwart van de hero) ——— */}
       <section aria-label="Beschikbare wagens" className="aanbod-lijst relative isolate overflow-hidden py-16 text-white sm:py-20 lg:py-24">
         <Container>
           <AanbodLijst wagens={beschikbareWagens()} />
