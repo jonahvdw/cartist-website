@@ -1,7 +1,9 @@
-# Bouwt de site en zet ze op GitHub Pages bij elke push naar main.
+# Bouwt de site bij elke push naar main en zet ze op:
+#  - GitHub Pages (testsite, in een submap): taken "bouwen" en "online";
+#  - de eigen server (VPS, straks www.cartist.be): taak "server".
 # Versies van de acties bijgewerkt in december 2026 (Node.js 24). Bijwerken: zie de "Releases" van elke actie op GitHub.
 # Eenmalig instellen op GitHub: Settings → Pages → Source: "GitHub Actions".
-name: Online zetten (GitHub Pages)
+name: Online zetten
 
 on:
   push:
@@ -76,3 +78,49 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Eigen server. Instellen op GitHub (Settings → Secrets and variables → Actions):
+  #  - secret VPS_SSH_KEY: sleutel van de gebruiker "deploy", die enkel bestanden in de sitemap kan plaatsen (rrsync)
+  #  - variables VPS_HOST (adres) en VPS_KNOWN_HOSTS (vingerafdruk van de server, uitvoer van ssh-keyscan)
+  server:
+    if: vars.VPS_HOST != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verkleinde beelden van vorige keer
+        uses: actions/cache@v6
+        with:
+          path: public/geoptimaliseerd
+          key: beelden-${{ hashFiles('public/images/**', 'public/logo/**', 'scripts/beelden-optimaliseren.mjs') }}
+          restore-keys: beelden-
+      - name: Site bouwen
+        run: npm run build
+        env:
+          # Eigen domein: de site staat niet in een submap
+          NEXT_PUBLIC_BASE_PATH: ""
+          NEXT_PUBLIC_FORM_ENDPOINT: ${{ vars.NEXT_PUBLIC_FORM_ENDPOINT }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
+          NEXT_PUBLIC_META_PIXEL_ID: ${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
+          NEXT_PUBLIC_CMS_API: ${{ vars.NEXT_PUBLIC_CMS_API }}
+      - name: Naar de server kopiëren
+        env:
+          SLEUTEL: ${{ secrets.VPS_SSH_KEY }}
+          BEKEND: ${{ vars.VPS_KNOWN_HOSTS }}
+          HOST: ${{ vars.VPS_HOST }}
+        run: |
+          # Nooit een lege of halve build plaatsen (--delete zou de site wissen)
+          test -s out/index.html && test -s out/aanbod/index.html
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SLEUTEL" > ~/.ssh/sleutel && chmod 600 ~/.ssh/sleutel
+          printf '%s\n' "$BEKEND" > ~/.ssh/known_hosts
+          rsync -rlptz --delay-updates --delete-after --stats \
+            -e "ssh -i $HOME/.ssh/sleutel -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20" \
+            out/ "deploy@$HOST:/"
