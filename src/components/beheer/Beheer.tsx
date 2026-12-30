@@ -712,7 +712,8 @@ function Dashboard({ sessie, verlopen }: { sessie: Sessie; verlopen: () => void 
 
       <p className="mt-5 text-[0.8125rem] leading-relaxed text-black/45">
         Een verkochte wagen hoef je niet te verwijderen: markeer hem als verkocht en hij verschijnt bij de verkochte wagens
-        op de aanbodpagina. In de draaiende slider op de homepagina komen enkel wagens met een 3D-draaianimatie (die wordt
+        op de aanbodpagina. Enkel de naam en de hoofdfoto blijven dan op de website, de rest gaat eraf zodat de site snel
+        blijft. Met “Terug te koop” komen alle gegevens en foto&apos;s vanzelf terug. In de draaiende slider op de homepagina komen enkel wagens met een 3D-draaianimatie (die wordt
         apart gemaakt).
       </p>
 

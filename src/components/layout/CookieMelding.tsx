@@ -8,10 +8,12 @@ import { KnopButton, Strepen } from "@/components/ui/basis";
 import { IconKruis } from "@/components/ui/Icons";
 import {
   GA_ID,
+  GTM_ID,
   INSTELLINGEN_EVENT,
   PIXEL_ID,
   bewaarToestemming,
   leesToestemming,
+  naarTagManager,
   type Toestemming,
 } from "@/lib/toestemming";
 
@@ -28,6 +30,35 @@ type Venster = Window & {
   fbq?: Fbq;
   _fbq?: unknown;
 };
+
+/** Consent Mode: wat Google-diensten (ook via Tag Manager) mogen gebruiken */
+const consent = (t: { statistieken: boolean; marketing: boolean }) => ({
+  analytics_storage: t.statistieken ? "granted" : "denied",
+  ad_storage: t.marketing ? "granted" : "denied",
+  ad_user_data: t.marketing ? "granted" : "denied",
+  ad_personalization: t.marketing ? "granted" : "denied",
+});
+
+/** gtag-opdracht op de dataLayer (Google verwacht hier het echte `arguments`-object) */
+const opdracht: (...args: unknown[]) => void = function () {
+  // eslint-disable-next-line prefer-rest-params
+  (window as Venster).dataLayer!.push(arguments);
+};
+
+/** Google Tag Manager laden (enkel na toestemming voor statistieken en/of marketing) */
+let gtmGeladen = false;
+function laadTagManager(t: Toestemming) {
+  if (!GTM_ID || gtmGeladen) return;
+  gtmGeladen = true;
+  const w = window as Venster;
+  w.dataLayer = w.dataLayer || [];
+  opdracht("consent", "default", consent(t));
+  w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GTM_ID)}`;
+  document.head.appendChild(s);
+}
 
 /** Google Analytics 4 laden (enkel na toestemming voor statistieken) */
 function laadAnalytics(marketing: boolean) {
@@ -79,6 +110,7 @@ function laadPixel() {
  * COOKIEMELDING in de stijl van Cartist (donker glas, strepen):
  * - Verschijnt na de intro zolang er geen (geldige) keuze is. "Alles accepteren" en "Enkel noodzakelijke" zijn even
  *   groot en even makkelijk; "Instellingen" opent een venster met de categorieën apart.
+ * - Google Tag Manager laadt pas na toestemming voor statistieken en/of marketing.
  * - Statistieken (Google Analytics) en marketing (Meta Pixel) laden pas na toestemming én enkel als hun ID ingesteld is.
  * - Opnieuw openen kan altijd via "Cookie-instellingen" in de footer of op de pagina Cookiebeleid.
  * - Toestemming ingetrokken: de cookies van die dienst worden gewist en de pagina herlaadt (zo stopt het script).
@@ -95,15 +127,13 @@ export function CookieMelding() {
   // Diensten laden volgens de toestemming
   const pasToe = (t: Toestemming | null) => {
     if (!t) return;
+    if (t.statistieken || t.marketing) laadTagManager(t);
     if (t.statistieken) laadAnalytics(t.marketing);
     if (t.marketing) laadPixel();
     const w = window as Venster;
-    w.gtag?.("consent", "update", {
-      analytics_storage: t.statistieken ? "granted" : "denied",
-      ad_storage: t.marketing ? "granted" : "denied",
-      ad_user_data: t.marketing ? "granted" : "denied",
-      ad_personalization: t.marketing ? "granted" : "denied",
-    });
+    if (w.dataLayer) opdracht("consent", "update", consent(t));
+    // Voor triggers in Tag Manager van diensten die Consent Mode niet kennen (bv. de Meta Pixel)
+    naarTagManager({ event: "cookie_toestemming", statistieken: t.statistieken, marketing: t.marketing });
   };
 
   useEffect(() => {

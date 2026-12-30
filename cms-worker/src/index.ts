@@ -198,8 +198,8 @@ async function gh<T = unknown>(env: Env, pad: string, init: RequestInit = {}): P
 
 const tak = (env: Env) => env.BRANCH || "main";
 
-async function leesWagens(env: Env) {
-  const r = await gh<{ content: string; sha: string }>(env, `/contents/${DATA_PAD}?ref=${encodeURIComponent(tak(env))}`);
+async function leesWagens(env: Env, versie = tak(env)) {
+  const r = await gh<{ content: string; sha: string }>(env, `/contents/${DATA_PAD}?ref=${encodeURIComponent(versie)}`);
   const tekst = new TextDecoder().decode(vanB64(r.content.replace(/\n/g, "")));
   return JSON.parse(tekst) as Record<string, unknown>[];
 }
@@ -423,6 +423,10 @@ async function voegToe(env: Env, verzoek: Request, email: string) {
  * Velden uit het formulier worden vervangen (leeg = weg); wat het formulier niet kent (3D-draairender, status, …) blijft.
  * Foto's: de nieuwe volgorde wordt 01, 02, …; bestaande foto's worden hergebruikt (niet opnieuw opgeladen),
  * foto's die niet meer gebruikt worden verdwijnen.
+ *
+ * Verkocht: enkel de naam en de hoofdfoto blijven (voor de band "Verkocht"); alle andere foto's, de 3D-draairender en de
+ * gegevens gaan uit de site. `verkochtBij` onthoudt de laatste versie (commit) waarin alles er nog stond: terug te koop
+ * haalt de gegevens en foto's daar vanzelf weer op (GitHub bewaart elke versie).
  */
 async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new Fout(400, "Ongeldige wagen.");
@@ -439,9 +443,33 @@ async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
 
     // Huidige foto-bestanden (enkel NN.ext, niet de 3D-draairender) met hun inhoud-sha
     const ref = await gh<{ object: { sha: string } }>(env, `/git/ref/heads/${encodeURIComponent(tak(env))}`);
-    const boom = await gh<{ tree: { path: string; type: string; sha: string }[] }>(env, `/git/trees/${ref.object.sha}?recursive=1`);
+    const leesMap = async (versie: string) => {
+      const boom = await gh<{ tree: { path: string; type: string; sha: string }[]; truncated?: boolean }>(env, `/git/trees/${versie}?recursive=1`);
+      if (boom.truncated) throw new Fout(502, "GitHub gaf niet alle bestanden terug. Probeer opnieuw.");
+      return boom.tree.filter((t) => t.type === "blob" && t.path.startsWith(`${FOTO_MAP}/${slug}/`));
+    };
+    const map = await leesMap(ref.object.sha);
+
+    // Terug te koop (zonder nieuwe foto's): alles terug zoals vlak voor de verkoop
+    if (oud.verkochtBij && nieuw.status === "beschikbaar" && fotos.every((f) => f.soort === "bestaand")) {
+      const versie = String(oud.verkochtBij);
+      const vroeger = (await leesWagens(env, versie)).find((w) => w.slug === slug);
+      if (!vroeger) throw new Fout(409, "De vroegere gegevens van deze wagen zijn niet gevonden.");
+      const toen = await leesMap(versie);
+      const paden = new Set(toen.map((t) => t.path));
+      const alle = [...wagens];
+      // Wat intussen in het formulier ingevuld werd, gaat voor
+      const ingevuld = Object.fromEntries(Object.entries(nieuw).filter(([k, v]) => k !== "reeks" && !(Array.isArray(v) && v.length === 0)));
+      alle[index] = { ...vroeger, ...ingevuld, slug, status: "beschikbaar" };
+      return [
+        { pad: DATA_PAD, inhoud: { tekst: JSON.stringify(alle, null, 2) + "\n" } },
+        ...toen.map((t) => ({ pad: t.path, bestaandeSha: t.sha })),
+        ...map.filter((t) => !paden.has(t.path)).map((t) => ({ pad: t.path, verwijder: true as const })),
+      ];
+    }
+
     const huidige = new Map(
-      boom.tree
+      map
         .filter((t) => t.type === "blob" && new RegExp(`^${FOTO_MAP}/${slug}/\\d{2}\\.(jpg|webp|png)$`).test(t.path))
         .map((t) => [t.path, t.sha]),
     );
@@ -478,6 +506,24 @@ async function bewerk(env: Env, slug: string, verzoek: Request, email: string) {
     const netjes = Object.fromEntries(volgorde.filter((k) => k in bijgewerkt).map((k) => [k, bijgewerkt[k]]));
 
     const alle = [...wagens];
+    if (nieuw.status === "verkocht") {
+      alle[index] = {
+        slug,
+        merk: nieuw.merk,
+        uitvoering: nieuw.uitvoering,
+        reeks: oud.reeks,
+        opties: [],
+        fotos: [{ src: lijst[0].replace(/^public/, ""), alt: naam }],
+        status: "verkocht",
+        verkochtBij: oud.verkochtBij ?? ref.object.sha,
+      };
+      return [
+        { pad: DATA_PAD, inhoud: { tekst: JSON.stringify(alle, null, 2) + "\n" } },
+        ...wijzigingen.filter((w) => w.pad === lijst[0] && !w.verwijder),
+        ...map.filter((t) => t.path !== lijst[0]).map((t) => ({ pad: t.path, verwijder: true as const })),
+      ];
+    }
+    delete netjes.verkochtBij;
     alle[index] = netjes;
     return [{ pad: DATA_PAD, inhoud: { tekst: JSON.stringify(alle, null, 2) + "\n" } }, ...wijzigingen];
   });

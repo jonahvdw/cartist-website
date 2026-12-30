@@ -10,6 +10,8 @@ import { HeroVoorladen } from "@/components/layout/HeroVoorladen";
 import { LusPauze } from "@/components/layout/LusPauze";
 import { CookieMelding } from "@/components/layout/CookieMelding";
 import { ServiceWorker } from "@/components/layout/ServiceWorker";
+import { WagenNamen } from "@/components/forms/WagenNamen";
+import { beschikbareWagens } from "@/data/wagens";
 import { PubliekeSite } from "@/components/layout/PubliekeSite";
 import { archivo, dmSans } from "./fonts";
 import { IS_LIVE, SITE_URL } from "@/lib/site";
@@ -69,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Header />
         </PubliekeSite>
         <main id="inhoud" className="flex-1">
-          {children}
+          <WagenNamen namen={beschikbareWagens().map((w) => `${w.merk} ${w.uitvoering}`)}>{children}</WagenNamen>
         </main>
         <PubliekeSite>
           <Footer />

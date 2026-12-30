@@ -79,6 +79,11 @@ export type Wagen = {
   /** Eerste foto = schuinaanzicht, tweede = achter het stuur, derde = detail */
   fotos: { src: string; alt: string }[];
   status: "beschikbaar" | "verkocht";
+  /**
+   * Enkel bij verkochte wagens: de versie (commit) waarin alle gegevens en foto's er nog stonden. Bij de verkoop haalt
+   * het beheer die uit de site (enkel naam en hoofdfoto blijven); "Terug te koop" zet ze van daaruit terug.
+   */
+  verkochtBij?: string;
 };
 
 /**

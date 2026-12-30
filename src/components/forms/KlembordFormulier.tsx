@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { asset, cn } from "@/lib/utils";
 import { KnopButton, Strepen } from "@/components/ui/basis";
-import { beschikbareWagens } from "@/data/wagens";
+import { naarTagManager } from "@/lib/toestemming";
+import { useWagenNamen } from "./WagenNamen";
 import { Keuzelijst } from "./Keuzelijst";
 import { BudgetSchuif } from "./BudgetSchuif";
 import { BUDGET, DROOMWAGEN, KIES_REDEN } from "@/lib/formulier";
@@ -32,13 +33,15 @@ const ANDERE_VRAGEN = "Andere vragen";
 
 /**
  * Verstuurd: "/bedankt/" achter de url van de pagina (zonder herladen), zodat de aanvraag als conversie
- * gemeten kan worden. Met toestemming gaat er ook meteen een conversie naar Google Analytics en de Meta Pixel.
+ * gemeten kan worden. Met toestemming gaat er ook meteen een conversie naar Google Tag Manager (gebeurtenis
+ * "generate_lead"), Google Analytics en de Meta Pixel.
  * Voor elke pagina met een formulier bestaat ook een echte /bedankt/-pagina (bij herladen of delen).
  */
 function markeerBedankt(onderwerp: string) {
   const pad = location.pathname;
   if (!pad.endsWith("/bedankt/")) window.history.pushState(null, "", `${pad.replace(/\/?$/, "/")}bedankt/`);
   const w = window as Window & { gtag?: (...a: unknown[]) => void; fbq?: (...a: unknown[]) => void };
+  naarTagManager({ event: "generate_lead", form_name: onderwerp });
   w.gtag?.("event", "generate_lead", { form_name: onderwerp });
   w.fbq?.("track", "Lead", { content_name: onderwerp });
 }
@@ -77,6 +80,7 @@ export function KlembordFormulier({
   const formRef = useRef<HTMLFormElement>(null);
   const animaties = useRef<Animation[]>([]);
 
+  const wagenNamen = useWagenNamen();
   // Overal op de site dezelfde keuzes (de wagens uit het aanbod komen er vanzelf bij)
   const keuzes = [
     "H₂-motorreiniging",
@@ -85,7 +89,7 @@ export function KlembordFormulier({
     "Herstellingen",
     "Banden en depannage",
     "Advies over Forté-producten",
-    ...beschikbareWagens().map((w) => `Interesse in de ${w.merk} ${w.uitvoering}`),
+    ...wagenNamen.map((naam) => `Interesse in de ${naam}`),
     DROOMWAGEN,
     "Mijn tweedehandswagen verkopen",
     ANDERE_VRAGEN,

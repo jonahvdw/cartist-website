@@ -121,7 +121,7 @@ export const privacybeleid: JuridischeTekst = {
           "**Hosting van de website:** GitHub (GitHub Inc., Verenigde Staten), dat technische gegevens zoals je IP-adres kort bijhoudt om de website veilig te laten werken.",
           "**Onze boekhouder** en de nodige **overheidsdiensten** (bv. de Dienst Inschrijvingen Voertuigen, de FOD Financiën) wanneer de wet dat vraagt.",
           "**Car-Pass vzw**, de **keuringsinstelling** en **leveranciers van onderdelen**, wanneer dat nodig is voor de verkoop of herstelling van je wagen.",
-          "**Google** (Google Analytics) en **Meta** (Meta Pixel), enkel als je daarvoor toestemming gaf via de cookie-instellingen.",
+          "**Google** (Google Analytics en Google Tag Manager) en **Meta** (Meta Pixel), enkel als je daarvoor toestemming gaf via de cookie-instellingen.",
         ),
         p(
           "Met onze verwerkers sluiten we de nodige afspraken, zodat ook zij je gegevens veilig en vertrouwelijk behandelen. We geven je gegevens nooit door voor hun eigen marketing.",
@@ -231,7 +231,7 @@ export const cookiebeleid: JuridischeTekst = {
       titel: "Statistische cookies",
       blokken: [
         p(
-          "Met jouw toestemming meten we hoe bezoekers de website gebruiken (bv. welke pagina's het meest bekeken worden), zodat we ze kunnen verbeteren. Daarvoor gebruiken we Google Analytics van Google Ireland Ltd. We gebruiken deze gegevens niet om je persoonlijk te identificeren.",
+          "Met jouw toestemming meten we hoe bezoekers de website gebruiken (bv. welke pagina's het meest bekeken worden), zodat we ze kunnen verbeteren. Daarvoor gebruiken we Google Analytics, dat we laden via Google Tag Manager, beide van Google Ireland Ltd. We gebruiken deze gegevens niet om je persoonlijk te identificeren.",
         ),
         {
           type: "tabel",
