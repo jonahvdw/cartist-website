@@ -278,6 +278,7 @@ export function Samenvatting({
     const groot = Array.from(maat.querySelectorAll<HTMLElement>(".kortom-woord"));
     let stand = { top: 0, extra: 1, knopDy: 0, groei: KNOP_GROEI, woorden: [] as { dx: number; dy: number; k: number }[] };
     let frame = 0;
+    let vorigeP = -1;
     const meet = () => {
       const vh = window.innerHeight;
       const vw = podium.clientWidth;
@@ -330,12 +331,17 @@ export function Samenvatting({
       // Knop: groeit (vanaf zijn bovenkant) en staat onder de grote tekst
       const knopDy = groepTop + tekstHoog + 28 - (top + knopVak.offsetTop);
       stand = { top, extra, knopDy, groei, woorden };
+      vorigeP = -1; // nieuwe maten: opnieuw tekenen
     };
 
     const teken = () => {
       frame = 0;
       const r = sectie.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (stand.top - r.top) / (stand.extra * 0.75)));
+      // "Scroll verder" rechtsonder: zodra "Kortom" (bijna) volledig groot staat, tot het einde van de sectie
+      sectie.toggleAttribute("data-kortom-groot", p > 0.9 && r.bottom > window.innerHeight + 2);
+      if (p === vorigeP) return; // niets veranderd (o.a. sectie niet in beeld): niets te doen
+      vorigeP = p;
       const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // zacht in en uit
       vervaag.style.opacity = String(1 - Math.min(1, p * 1.8));
       vervaag.style.pointerEvents = p > 0.4 ? "none" : "";
@@ -346,8 +352,6 @@ export function Samenvatting({
       knopVak.style.transform = p > 0 ? `translateY(${stand.knopDy * e}px) scale(${1 + (stand.groei - 1) * e})` : "";
       // Kleurgolf: loopt vanaf het moment dat "Kortom" begint te groeien
       tekst.classList.toggle("kleur", p > 0);
-      // "Scroll verder" rechtsonder: zodra "Kortom" (bijna) volledig groot staat, tot het einde van de sectie
-      sectie.toggleAttribute("data-kortom-groot", p > 0.9 && r.bottom > window.innerHeight + 2);
       // "Kortom" begint te groeien: de USP's staan er meteen volledig (de rit speelt niet opnieuw bij terug naar boven)
       if (p > 0) ritRef.current.voltooi(); // doet niets als de eindstand er al staat
     };

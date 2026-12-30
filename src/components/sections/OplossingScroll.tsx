@@ -4,6 +4,10 @@ import { Beeld } from "@/components/ui/Beeld";
 import { useEffect, useRef } from "react";
 import { asset } from "@/lib/utils";
 
+/** Ware maat van de foto (bmw-embleem-cartist-1400.webp) */
+const FOTO_B = 1400;
+const FOTO_H = 1866;
+
 /**
  * "CARTIST TOONT DAT HET ANDERS KAN" — scrollanimatie met één foto.
  *
@@ -14,8 +18,8 @@ import { asset } from "@/lib/utils";
  * Gsm en tablet (aanraakscherm): geen scrollanimatie; titel boven de foto, body eronder.
  *
  * Werking: de foto groeit mee van de vorm van het vak (gemeten op een lege plaatshouder) naar de hele (vastgezette)
- * sectie; zo is ze in het vak niet extra ingezoomd. JavaScript zet twee getallen: --verschijn (0 → 1) en --groei (0 → 1); de rest
- * rekent CSS uit (zie "OPLOSSING" in globals.css). Zonder JavaScript of bij "beperk beweging" staat de foto
+ * sectie; zo is ze in het vak niet extra ingezoomd. Ze wordt enkel geschaald, verschoven en bijgesneden (clip-path),
+ * wat de grafische chip doet: geen nieuwe opmaak per schermbeeld (zie ook "OPLOSSING" in globals.css). Zonder JavaScript of bij "beperk beweging" staat de foto
  * gewoon in haar vak.
  */
 export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tekst: string; overgang: string }) {
@@ -28,6 +32,9 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
     const sectie = sectieRef.current!;
     const podium = podiumRef.current!;
     const vak = vakRef.current!;
+    const foto = fotoRef.current!;
+    const beeld = foto.firstElementChild as HTMLElement;
+    const teksten = podium.querySelectorAll<HTMLElement>(".oplossing-titel, .oplossing-onder");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // Gsm en tablet: geen scrollanimatie. De foto staat gewoon in haar vak, titel erboven en tekst eronder (het
     // vergroten haperde op gsm).
@@ -38,13 +45,27 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
     let frame = 0;
 
     // Vorm van het vak t.o.v. het podium (opnieuw meten bij een andere schermgrootte)
+    let W = 1;
+    let H = 1;
+    let rand = { boven: 0, rechts: 0, onder: 0, links: 0 };
+    /** Schaal en plaats van de volledige foto in een vak, zoals object-fit: cover met object-position 50% 45% */
+    const dek = (x: number, y: number, b: number, h: number) => {
+      const s = Math.max(b / FOTO_B, h / FOTO_H);
+      return { s, x: x + (b - FOTO_B * s) * 0.5, y: y + (h - FOTO_H * s) * 0.45 };
+    };
+    let vol = dek(0, 0, 1, 1);
+    let vorige = "";
     const meet = () => {
       const p = podium.getBoundingClientRect();
       const v = vak.getBoundingClientRect();
-      podium.style.setProperty("--vak-boven", `${v.top - p.top}px`);
-      podium.style.setProperty("--vak-rechts", `${p.right - v.right}px`);
-      podium.style.setProperty("--vak-onder", `${p.bottom - v.bottom}px`);
-      podium.style.setProperty("--vak-links", `${v.left - p.left}px`);
+      W = p.width;
+      H = p.height;
+      rand = { boven: v.top - p.top, rechts: p.right - v.right, onder: p.bottom - v.bottom, links: v.left - p.left };
+      // De foto staat op haar grootste maat klaar; tijdens het groeien wordt ze enkel geschaald en verschoven
+      vol = dek(0, 0, W, H);
+      beeld.style.width = `${FOTO_B * vol.s}px`;
+      beeld.style.height = `${FOTO_H * vol.s}px`;
+      vorige = "";
     };
 
     const teken = () => {
@@ -55,8 +76,20 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       const verschijn = klem((vh * 0.85 - r.top) / (vh * 0.7));
       // 2. Groeien: tijdens het vastzetten (de sectie is hoger dan het scherm)
       const groei = klem(-r.top / Math.max(1, r.height - vh) / 0.85);
-      podium.style.setProperty("--verschijn", verschijn.toFixed(4));
-      podium.style.setProperty("--groei", groei.toFixed(4));
+      const stand = `${verschijn.toFixed(4)} ${groei.toFixed(4)}`;
+      if (stand === vorige) return; // niets veranderd (sectie niet in beeld): niets te doen
+      vorige = stand;
+      const k = 1 - groei;
+      const boven = rand.boven * k;
+      const rechts = rand.rechts * k;
+      const onder = rand.onder * k;
+      const links = rand.links * k;
+      const hoog = H - boven - onder;
+      const nu = dek(links, boven, W - links - rechts, hoog);
+      foto.style.clipPath = `inset(${boven + (1 - verschijn) * hoog}px ${rechts}px ${onder}px ${links}px round ${1.5 * k}rem)`;
+      beeld.style.transform = `translate3d(${nu.x}px, ${nu.y}px, 0) scale(${nu.s / vol.s})`;
+      // Enkel op de teksten zelf (niet op het podium: dan moet de browser alles daarin opnieuw nakijken)
+      for (const t of teksten) t.style.setProperty("--groei", groei.toFixed(4));
     };
     const plan = () => {
       if (!frame) frame = requestAnimationFrame(teken);
@@ -93,7 +126,7 @@ export function OplossingScroll({ titel, tekst, overgang }: { titel: string; tek
       <div ref={podiumRef} className="oplossing-podium relative overflow-hidden">
         {/* Foto over het hele podium, bijgesneden tot het vak (wordt groter bij het scrollen) */}
         <div ref={fotoRef} aria-hidden="true" className="oplossing-foto absolute inset-0">
-          {foto}
+          <div className="oplossing-beeld absolute top-0 left-0 size-full origin-top-left">{foto}</div>
         </div>
 
         <div className="mx-auto grid h-full w-full max-w-7xl grid-rows-[auto_1fr_auto] gap-6 px-4 pt-24 pb-10 sm:px-6 lg:grid-cols-12 lg:grid-rows-1 lg:items-center lg:gap-12 lg:px-8 lg:py-20">

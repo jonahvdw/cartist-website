@@ -127,6 +127,7 @@ export function AlpinaHero({
     let cx = 0;
     let cy = 0;
     let reeks: Reeks | "" = "";
+    let kamerBron = "";
     let portret = false;
     let stap = 1;
     let serie = 0;
@@ -226,7 +227,9 @@ export function AlpinaHero({
         ? mobielNodig <= 864
           ? "mobiel-864"
           : "mobiel"
-        : handheld
+        : // Computer met gewoon scherm: de reeks "touch" (1284 breed) is daar al scherp genoeg; "medium" bevat dan bijna
+          // 3 × zoveel beeldpunten om uit te pakken, zonder zichtbaar verschil
+          handheld || (!spaarstand && S <= 1152)
           ? "touch"
           : spaarstand
             ? "small"
@@ -240,15 +243,21 @@ export function AlpinaHero({
         pakket.clear();
         ophalen.clear();
         mislukt.clear();
+        kamerBron = "";
+      }
+      const bron = isMobiel(reeks) ? "" : reeks === "small" || handheld ? "back" : "room";
+      if (bron !== kamerBron) {
+        kamerBron = bron;
         kamer = null;
-        if (!isMobiel(reeks)) {
+        if (bron) {
           const k = new Image();
           k.onload = () => {
+            if (bron !== kamerBron) return;
             kamer = k;
             muurKlaar = false;
             plan();
           };
-          k.src = asset(`${MAP}/${reeks === "small" || reeks === "touch" ? "back" : "room"}.webp`);
+          k.src = asset(`${MAP}/${bron}.webp`);
         }
       }
       muurKlaar = false;

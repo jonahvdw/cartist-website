@@ -121,6 +121,16 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SLEUTEL" > ~/.ssh/sleutel && chmod 600 ~/.ssh/sleutel
           printf '%s\n' "$BEKEND" > ~/.ssh/known_hosts
-          rsync -rlptz --delay-updates --delete-after --stats \
-            -e "ssh -i $HOME/.ssh/sleutel -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20" \
-            out/ "deploy@$HOST:/"
+          # Op inhoud vergelijken en ongewijzigde bestanden niet aanraken: browsers hoeven ze dan niet opnieuw te downloaden
+          kopieer() {
+            rsync -rlpz --checksum --delay-updates --delete-after --stats \
+              -e "ssh -i $HOME/.ssh/sleutel -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20" \
+              out/ "deploy@$HOST:/"
+          }
+          # Valt de verbinding even weg: tot 5 keer proberen
+          for poging in 1 2 3 4 5; do
+            if kopieer; then exit 0; fi
+            echo "Poging $poging mislukt"
+            if [ "$poging" -lt 5 ]; then sleep $((poging * 15)); fi
+          done
+          exit 1

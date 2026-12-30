@@ -487,7 +487,7 @@ html[data-hero="speel"][data-intro="actief"] .fhero .hs {
  * OPLOSSING ("Cartist toont dat het anders kan", zie components/sections/OplossingScroll.tsx)
  * Zonder scrollanimatie: gewone sectie, de foto staat in haar vak.
  * Met scrollanimatie (data-scroll): de sectie is 2,4 × de schermhoogte; het podium blijft staan (sticky) en
- * --verschijn / --groei (0 → 1) sturen de vorm van de foto (clip-path) en het wegschuiven van de tekst.
+ * OplossingScroll.tsx stuurt de vorm van de foto (clip-path + schaal) en met --groei (0 → 1) het wegschuiven van de tekst.
  */
 .oplossing-foto { visibility: hidden; }
 /* Zonder scrollanimatie (gsm/tablet): het vak heeft geen vaste hoogte van het podium, dus een eigen verhouding */
@@ -503,19 +503,15 @@ html[data-hero="speel"][data-intro="actief"] .fhero .hs {
 .oplossing[data-scroll] .oplossing-vak-foto { visibility: hidden; }
 /*
  * De foto zelf groeit mee van het vak (gemeten: --vak-*) naar de hele sectie, zodat ze in het vak niet extra
- * ingezoomd is. Verschijnen: van onder naar boven opengaan (clip-path binnen de foto).
+ * ingezoomd is. Verschijnen: van onder naar boven opengaan. De foto wordt enkel geschaald, verschoven en bijgesneden
+ * (geen maten die veranderen): de browser hoeft ze dan niet bij elk schermbeeld opnieuw op te maken en te tekenen.
  */
 .oplossing[data-scroll] .oplossing-foto {
   visibility: visible;
   z-index: 0;
   overflow: hidden;
-  top: calc(var(--vak-boven, 0px) * (1 - var(--groei, 0)));
-  right: calc(var(--vak-rechts, 0px) * (1 - var(--groei, 0)));
-  bottom: calc(var(--vak-onder, 0px) * (1 - var(--groei, 0)));
-  left: calc(var(--vak-links, 0px) * (1 - var(--groei, 0)));
-  border-radius: calc(1.5rem * (1 - var(--groei, 0)));
-  clip-path: inset(calc((1 - var(--verschijn, 1)) * 100%) 0 0 0 round calc(1.5rem * (1 - var(--groei, 0))));
 }
+.oplossing[data-scroll] .oplossing-beeld { will-change: transform; }
 /* Gsm: titel naar boven en body naar onder uit beeld */
 .oplossing[data-scroll] .oplossing-titel {
   translate: 0 calc(var(--groei, 0) * -180%);
@@ -1564,7 +1560,7 @@ main > .alpina-hero.vlak-donker:first-child {
   box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
-/* Versleepbare reviewbanner (ReviewScroller sleepbaar): JavaScript beweegt de lijst */
+/* Versleepbare reviewbanner (ReviewScroller sleepbaar): de lus start en stopt vanuit ReviewKaart.tsx */
 .review-scroller-sleep {
   cursor: grab;
   touch-action: pan-y; /* verticaal scrollen blijft werken, horizontaal = slepen */
@@ -2944,7 +2940,8 @@ a.wagen-carpass:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* Eindeloze animaties staan stil zolang hun kader uit beeld is (zie components/layout/LusPauze.tsx) */
 [data-lus-uit],
-[data-lus-uit] * {
+[data-lus-uit] *,
+.scroll-wijzer[data-stil] * {
   animation-play-state: paused !important;
 }
 

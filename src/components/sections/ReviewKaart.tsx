@@ -198,8 +198,9 @@ export function ReviewKaart({
  * Pauzeert bij hover, toetsenbordfocus en een open popup.
  * Bij "beperk beweging" staat de lijst stil en kun je zelf scrollen.
  *
- * Met `sleepbaar`: de lijst wordt door JavaScript bewogen in plaats van CSS, en je kunt hem met de muis of je vinger
- * verslepen (met naloop); na het loslaten loopt hij vanzelf verder. Een klik op "Lees meer" blijft werken, behalve
+ * Met `sleepbaar`: de lus is een animatie op de grafische chip (Web Animations); JavaScript rekent enkel tijdens het
+ * slepen en de naloop. (Voorheen verschoof JavaScript de band 60 × per seconde: de hele pagina bleef daardoor altijd
+ * bezig en haperde bij het scrollen.) Je kunt de lijst met de muis of je vinger verslepen (met naloop); na het loslaten loopt hij vanzelf verder. Een klik op "Lees meer" blijft werken, behalve
  * na het slepen. Bij "beperk beweging" loopt hij niet vanzelf, maar slepen kan wel.
  */
 const MAX_IN_BAND = 30;
@@ -235,44 +236,71 @@ export function ReviewScroller({
 
     let x = 0; // verschuiving in px (negatief = naar links)
     let snelheid = 0; // naloop na het slepen (px/ms)
-    let vorige = performance.now();
+    let vorige = 0;
     let raf = 0;
     let hover = false;
+    let zichtbaar = false;
     let sleep: { id: number; startX: number; startPos: number; laatsteX: number; laatsteT: number; bewogen: boolean } | null = null;
     let klikBlokkeren = false;
 
     const breedte = () => lijst.offsetWidth; // één volledige lijst (incl. tussenruimte)
+    const duur = seconden * 1000;
+    const lus = baan.animate([{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(-50%,0,0)" }], {
+      duration: duur,
+      iterations: Infinity,
+    });
+    lus.pause();
+    /** Stand van de lus overnemen in x (bij het vastpakken) */
+    const lees = () => {
+      x = -(((Number(lus.currentTime) || 0) % duur) / duur) * breedte();
+    };
+    /** De band op x zetten; altijd binnen één lijst, dus een naadloze lus */
     const zet = () => {
       const b = breedte();
-      if (b > 0) x = ((x % b) - b) % b; // altijd tussen -b en 0: naadloze lus
-      baan.style.transform = `translate3d(${x}px,0,0)`;
+      if (b > 0) lus.currentTime = ((((-x / b) % 1) + 1) % 1) * duur;
     };
     const gepauzeerd = () => hover || kader.contains(document.activeElement) || !!kader.querySelector("dialog[open]");
 
-    const stap = (nu: number) => {
+    /** Lopen of stilstaan: enkel nakijken wanneer er iets verandert (niet bij elk schermbeeld) */
+    const werkBij = () => {
+      if (zichtbaar && !sleep && !raf && !rustig && !gepauzeerd()) lus.play();
+      else lus.pause();
+    };
+    let wacht = 0;
+    const straks = () => {
+      // Na het event: dan pas klopt welk element de focus heeft en of de popup dicht is
+      window.clearTimeout(wacht);
+      wacht = window.setTimeout(werkBij, 0);
+    };
+    const waarnemer = new IntersectionObserver(
+      ([e]) => {
+        zichtbaar = e.isIntersecting;
+        werkBij();
+      },
+      { rootMargin: "100px" },
+    );
+    waarnemer.observe(kader);
+
+    /** Naloop na het slepen, zacht uitlopend; daarna loopt de lus vanzelf verder */
+    const naloop = (nu: number) => {
       const dt = Math.min(64, nu - vorige);
       vorige = nu;
-      // Uit beeld (zie LusPauze): niets bewegen of tekenen
-      if (!sleep && kader.hasAttribute("data-lus-uit")) {
-        raf = requestAnimationFrame(stap);
-        return;
+      x += snelheid * dt;
+      snelheid *= Math.pow(0.94, dt / 16);
+      zet();
+      if (Math.abs(snelheid) > 0.01) raf = requestAnimationFrame(naloop);
+      else {
+        raf = 0;
+        werkBij();
       }
-      if (!sleep) {
-        if (Math.abs(snelheid) > 0.01) {
-          // naloop, zacht uitlopend
-          x += snelheid * dt;
-          snelheid *= Math.pow(0.94, dt / 16);
-        } else if (!rustig && !gepauzeerd()) {
-          x -= (breedte() / (seconden * 1000)) * dt;
-        }
-        zet();
-      }
-      raf = requestAnimationFrame(stap);
     };
-    raf = requestAnimationFrame(stap);
 
     const neer = (e: PointerEvent) => {
       if (e.button !== 0 || !e.isPrimary) return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      lus.pause();
+      lees();
       sleep = { id: e.pointerId, startX: e.clientX, startPos: x, laatsteX: e.clientX, laatsteT: performance.now(), bewogen: false };
       snelheid = 0;
     };
@@ -315,7 +343,9 @@ export function ReviewScroller({
         hover = false;
         const actief = document.activeElement;
         if (actief instanceof HTMLElement && kader.contains(actief)) actief.blur();
+        if (Math.abs(snelheid) > 0.01) raf = requestAnimationFrame(naloop);
       }
+      straks();
     };
     // Na het slepen geen klik op een kaart ("Lees meer")
     const klik = (e: MouseEvent) => {
@@ -325,14 +355,20 @@ export function ReviewScroller({
         klikBlokkeren = false;
       }
     };
-    const pijlNeer = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") klikBlokkeren = false;
+    // Elke nieuwe aanraking of muisklik telt weer gewoon (na vegen op gsm volgt er geen klik, en dan bleef de volgende
+    // tik op "Lees meer" geblokkeerd)
+    const pijlNeer = () => {
+      klikBlokkeren = false;
     };
     // Pauzeren met de muis erboven (om te lezen); een aanraking telt niet als "erboven"
     const binnen = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && !sleep) hover = true;
+      werkBij();
     };
-    const buiten = () => (hover = false);
+    const buiten = () => {
+      hover = false;
+      werkBij();
+    };
 
     kader.addEventListener("pointerdown", pijlNeer, true);
     kader.addEventListener("pointerdown", neer);
@@ -342,8 +378,17 @@ export function ReviewScroller({
     kader.addEventListener("click", klik, true);
     kader.addEventListener("pointerenter", binnen);
     kader.addEventListener("pointerleave", buiten);
+    kader.addEventListener("focusin", straks);
+    kader.addEventListener("focusout", straks);
+    kader.addEventListener("close", straks, true); // popup dicht ("close" borrelt niet op, vandaar capture)
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(wacht);
+      waarnemer.disconnect();
+      lus.cancel();
+      kader.removeEventListener("focusin", straks);
+      kader.removeEventListener("focusout", straks);
+      kader.removeEventListener("close", straks, true);
       kader.removeEventListener("pointerdown", pijlNeer, true);
       kader.removeEventListener("pointerdown", neer);
       kader.removeEventListener("pointermove", beweeg);

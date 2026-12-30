@@ -22,6 +22,7 @@ const KADERS = [
   ".kruis-draai",
   ".samenvatting-kortom",
   ".klembord-auto",
+  ".scroll-wijzer",
 ].join(",");
 
 export function LusPauze() {

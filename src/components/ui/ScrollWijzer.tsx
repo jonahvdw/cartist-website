@@ -32,13 +32,24 @@ export function ScrollWijzer({
     if (!el || blijft) return;
     let raf = 0;
     const sectie = totEinde ? el.closest("section") : null;
+    // Uitgefaded: het muisje/handje ook stilzetten (het bleef anders onzichtbaar verder bewegen)
+    let stil = 0;
+    let weg: boolean | null = null;
+    const zetWeg = (nu: boolean) => {
+      if (nu === weg) return;
+      weg = nu;
+      el.classList.toggle("is-weg", nu);
+      window.clearTimeout(stil);
+      if (nu) stil = window.setTimeout(() => el.setAttribute("data-stil", ""), 600);
+      else el.removeAttribute("data-stil");
+    };
     const kijk = () => {
       raf = 0;
       if (sectie) {
         // Weg zodra de vastgezette hero helemaal doorlopen is (de onderkant van de sectie bereikt de onderkant van het scherm)
         const r = sectie.getBoundingClientRect();
-        el.classList.toggle("is-weg", r.bottom <= window.innerHeight + 2);
-      } else el.classList.toggle("is-weg", window.scrollY > 40);
+        zetWeg(r.bottom <= window.innerHeight + 2);
+      } else zetWeg(window.scrollY > 40);
     };
     const opScroll = () => {
       if (!raf) raf = requestAnimationFrame(kijk);
@@ -47,6 +58,7 @@ export function ScrollWijzer({
     window.addEventListener("scroll", opScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", opScroll);
+      window.clearTimeout(stil);
       cancelAnimationFrame(raf);
     };
   }, [totEinde, blijft]);

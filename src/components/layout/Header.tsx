@@ -18,15 +18,18 @@ export function Header() {
   useEffect(() => {
     const eerste = document.querySelector("main > :first-child");
     const donkereTop = !!eerste?.classList.contains("vlak-donker");
-    // Enkel bij een verandering bijwerken (niet bij elke scrollgebeurtenis een React-update aanvragen)
-    let vorige: boolean | null = null;
-    const bijwerken = () => {
-      const nu = donkereTop && window.scrollY < 8;
-      if (nu !== vorige) setOverlay((vorige = nu));
+    // Een onzichtbaar merkteken in de bovenste 8 px van de pagina: de browser meldt zelf wanneer het uit beeld gaat.
+    // (window.scrollY opvragen bij elke scrollgebeurtenis dwong de browser telkens de stijlen extra te berekenen.)
+    const merk = document.createElement("div");
+    merk.setAttribute("aria-hidden", "true");
+    merk.style.cssText = "position:absolute;top:0;left:0;width:1px;height:8px;pointer-events:none;visibility:hidden";
+    document.body.appendChild(merk);
+    const waarnemer = new IntersectionObserver((items) => setOverlay(donkereTop && items[items.length - 1].isIntersecting));
+    waarnemer.observe(merk);
+    return () => {
+      waarnemer.disconnect();
+      merk.remove();
     };
-    bijwerken();
-    window.addEventListener("scroll", bijwerken, { passive: true });
-    return () => window.removeEventListener("scroll", bijwerken);
   }, [pad]);
 
   // Niet scrollen achter het open gsm-menu
